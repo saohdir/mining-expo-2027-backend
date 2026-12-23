@@ -17,7 +17,8 @@ export async function GET(_req: NextRequest, {params}: {params: Promise<{id: str
     const audit = await db.auditLog.findMany({where: {OR: [{resourceId: id}, {resourceId: {in: inv.transfers.map(t => t.id)}}]}, orderBy: {createdAt: "asc"}, take: 200,
       select: {action: true, adminId: true, createdAt: true, afterState: finance}});
     return NextResponse.json({
-      id: inv.id, number: inv.number, status: inv.status, totalMinor: inv.totalMinor.toString(),
+      id: inv.id, number: inv.number, status: inv.status, fileName: inv.fileName,
+      replaceable: Boolean(inv.enrollmentId) && ["ISSUED", "SENT", "OVERDUE", "PARTIALLY_PAID", "PAID"].includes(inv.status) && (Boolean(inv.fileKey) || !inv.transfers.length), totalMinor: inv.totalMinor.toString(),
       summary: customerPaymentState(inv, inv.transfers, inv.adjustments),
       receipts: inv.transfers.map(t => ({id: t.id, source: t.source, status: t.status, amountMinor: t.amountMinor.toString(), transferredAt: t.transferredAt,
         approvalRequired: t.approvalRequired, submittedBy: t.submittedBy, verifiedBy: t.verifiedBy, verifiedAt: t.verifiedAt,

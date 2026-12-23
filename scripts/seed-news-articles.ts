@@ -97,7 +97,7 @@ Each step adds value, jobs and new partnership opportunities — for technology 
 - Safety and environmental technologies
 
 ## How booking works
-Choose your preferred booths on the online floorplan, indoor or outdoor. The organizer reviews the request and sends a quotation; payment is by bank transfer to the account on your invoice.`},
+Look at the booths on the online floorplan, indoor or outdoor, and contact the exhibition PIC by WhatsApp or WeChat. Once agreed, your booth, contract and invoice appear in your account.`},
     zh: {role: "参展机会", title: "展示覆盖矿业价值链的解决方案",
       summary: "装备、数字自动化、服务与环保技术。",
       altText: "傍晚天空下矿山台阶上的黄色挖掘机",

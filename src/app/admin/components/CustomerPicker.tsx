@@ -1,15 +1,14 @@
 "use client";
-/** Relational picker for the draft-invoice form: find the customer by name/email/company, then choose one of *their* bookings.
+/** Relational picker: find the customer by name/email/company, then choose one of *their* conference bookings to invoice.
  * Replaces typing raw account and booking IDs (error prevention). Uses existing read APIs only. */
 import {useEffect, useId, useState} from "react";
 
 type Hit = {id: string; email: string | null; profile: {fullName: string; organization: string | null} | null};
 type Detail = {id: string; email: string | null; profile: {fullName: string; organization: string | null} | null;
-  enrollments: {id: string; type: string; status: string; conference: string | null}[]; requests: {id: string; status: string; requestedAreaSqm: string; assigned: string[]}[]};
-export type Kind = "enrollmentId" | "boothRequestId";
+  enrollments: {id: string; type: string; status: string; conference: string | null; feeMinor: string | null}[]};
 
 /** accountOnly: just choose the customer (no booking), e.g. when recording a new booth booking. */
-export function CustomerPicker({accountId, bookingId, kind, onChange, accountOnly}: {accountOnly?: boolean; accountId: string; bookingId: string; kind: Kind; onChange: (v: {accountId: string; bookingId: string; kind: Kind}) => void}) {
+export function CustomerPicker({accountId, bookingId = "", onChange, onFee, accountOnly}: {accountOnly?: boolean; accountId: string; bookingId?: string; onChange: (v: {accountId: string; bookingId: string}) => void; onFee?: (feeMinor: string | null) => void}) {
   const uid = useId();
   const [q, setQ] = useState(""), [hits, setHits] = useState<Hit[]>([]), [open, setOpen] = useState(false), [active, setActive] = useState(0);
   const [detail, setDetail] = useState<Detail | null>(null), [err, setErr] = useState(""), [loading, setLoading] = useState(false);
@@ -31,14 +30,17 @@ export function CustomerPicker({accountId, bookingId, kind, onChange, accountOnl
     }, 250);
     return () => { clearTimeout(t); ctl.abort(); };
   }, [q]);
-  const choose = (h: Hit) => { setOpen(false); setQ(""); setDetail(null); onChange({accountId: h.id, bookingId: "", kind}); };
-  const bookings = detail ? [
-    ...detail.enrollments.filter(e => e.type === "CONFERENCE").map(e => ({kind: "enrollmentId" as Kind, id: e.id, label: `Conference · ${e.conference || "programme"} · ${e.status.toLowerCase().replace(/_/g, " ")} · ${e.id.slice(0, 8)}`})),
-    ...detail.requests.map(r => ({kind: "boothRequestId" as Kind, id: r.id, label: `Booth · ${r.requestedAreaSqm} m²${r.assigned.length ? " · " + r.assigned.join(", ") : ""} · ${r.status.toLowerCase().replace(/_/g, " ")} · ${r.id.slice(0, 8)}`}))] : [];
+  const choose = (h: Hit) => { setOpen(false); setQ(""); setDetail(null); onChange({accountId: h.id, bookingId: ""}); };
+  const bookings = (detail?.enrollments || []).filter(e => e.type === "CONFERENCE" && ["SUBMITTED", "PENDING_REVIEW"].includes(e.status))
+    .map(e => ({id: e.id, fee: e.feeMinor, label: `${e.conference || "Conference"} · ${e.status.toLowerCase().replace(/_/g, " ")} · ${e.id.slice(0, 8)}`}));
+  // Suggest the listed conference price, also when the booking was chosen elsewhere.
+  const fee = bookings.find(b => b.id === bookingId)?.fee ?? null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (bookingId && detail) onFee?.(fee); }, [bookingId, fee, detail?.id]);
 
   return <div className="cms-picker-wrap">
     {detail ? <div className="cms-picked"><div><strong>{detail.profile?.fullName || detail.email}</strong><span className="cms-sub">{[detail.profile?.organization, detail.email].filter(Boolean).join(" · ")}</span></div><span className="sp"/>
-      <button type="button" className="ghost cms-small" onClick={() => { setDetail(null); onChange({accountId: "", bookingId: "", kind}); }}>Change customer</button></div>
+      <button type="button" className="ghost cms-small" onClick={() => { setDetail(null); onChange({accountId: "", bookingId: ""}); }}>Change customer</button></div>
     : <div className="cms-picker"><label htmlFor={uid + "-q"}>Customer</label>
       <input id={uid + "-q"} role="combobox" aria-expanded={open && hits.length > 0} aria-controls={uid + "-list"} aria-autocomplete="list" autoComplete="off"
         aria-activedescendant={open && hits[active] ? uid + "-o" + active : undefined} placeholder="Type a name, email or company" value={q}
@@ -49,13 +51,8 @@ export function CustomerPicker({accountId, bookingId, kind, onChange, accountOnl
         : hits.map((h, i) => <li key={h.id} id={uid + "-o" + i} role="option" aria-selected={i === active} onMouseDown={e => { e.preventDefault(); choose(h); }}>{h.profile?.fullName || h.email}<small>{[h.profile?.organization, h.email].filter(Boolean).join(" · ")}</small></li>)}</ul>}
     </div>}
     {err && <p className="cms-dl-error" role="alert">{err}</p>}
-    {detail && !accountOnly && <label>Booking to invoice<select required value={bookingId ? kind + ":" + bookingId : ""} onChange={e => { const [k, id] = e.target.value.split(":"); onChange({accountId: detail.id, bookingId: id || "", kind: (k as Kind) || kind}); }}>
-      <option value="">{bookings.length ? "Choose a conference booking or booth request" : "This customer has no conference booking or booth request"}</option>
-      {bookings.map(b => <option key={b.id} value={b.kind + ":" + b.id}>{b.label}</option>)}</select></label>}
-    {!accountOnly && <details className="cms-picker-manual"><summary>Enter IDs manually</summary>
-      <label>Customer account ID<input value={accountId} onChange={e => onChange({accountId: e.target.value.trim(), bookingId, kind})}/></label>
-      <label>{kind === "enrollmentId" ? "Conference enrollment ID" : "Booth request ID"}<input value={bookingId} onChange={e => onChange({accountId, bookingId: e.target.value.trim(), kind})}/></label>
-      <label>Booking type<select value={kind} onChange={e => onChange({accountId, bookingId, kind: e.target.value as Kind})}><option value="enrollmentId">Conference</option><option value="boothRequestId">Booth</option></select></label>
-    </details>}
+    {detail && !accountOnly && <label>Conference booking<select required value={bookingId} onChange={e => onChange({accountId: detail.id, bookingId: e.target.value})}>
+      <option value="">{bookings.length ? "Choose a conference booking" : "This customer has no conference booking waiting for payment"}</option>
+      {bookings.map(b => <option key={b.id} value={b.id}>{b.label}</option>)}</select></label>}
   </div>;
 }

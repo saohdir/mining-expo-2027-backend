@@ -3459,7 +3459,7 @@
     "kind": "text",
     "tag": "p",
     "mode": "plain",
-    "text": "Open the floorplan to see which booths are available. Sign in or create an account to contact our exhibition PIC by WhatsApp or WeChat. The PIC discusses the booth, size and price with you. Contacting the PIC does not reserve a booth."
+    "text": "Open the floorplan to see the halls and booths. Sign in or create an account to contact our exhibition PIC by WhatsApp or WeChat and agree on the booth, size and price. Once agreed, your booth, contract and invoice appear in your account. Contacting the PIC does not reserve a booth."
    },
    {
     "key": "questions.8",
@@ -3487,7 +3487,7 @@
     "kind": "text",
     "tag": "p",
     "mode": "plain",
-    "text": "Yes, for paid conferences: pay online through Midtrans, or transfer to the organizer's bank account and wait for confirmation. Booths are arranged with our exhibition PIC and paid by bank transfer."
+    "text": "Yes, for paid conferences: pay online through Midtrans, or choose bank transfer and contact us by WhatsApp or WeChat for your invoice. Your seat is confirmed after we check the transfer. Booths are arranged and paid through our exhibition PIC."
    }
   ],
   "built-around": [
@@ -4056,7 +4056,7 @@
     "kind": "text",
     "tag": "p",
     "mode": "plain",
-    "text": "Paid conference seats can be paid online through Midtrans or by manual bank transfer to the account shown on your official invoice. Booths are invoiced by the organizer and paid by manual bank transfer. An online payment is confirmed after Midtrans verifies it. Uploading a transfer receipt does not confirm payment; Finance confirms receipt from the bank statement."
+    "text": "Paid conference seats can be paid online through Midtrans or by bank transfer. For a bank transfer, contact the organizer by WhatsApp or WeChat; your official invoice, which shows the bank account, is then added to your account. Booths are invoiced by the organizer and paid as agreed in the contract. An online payment is confirmed after Midtrans verifies it. Uploading a transfer receipt does not confirm payment; Finance confirms receipt from the bank statement."
    },
    {
     "key": "registration-payment-terms.5",
@@ -4070,7 +4070,7 @@
     "kind": "text",
     "tag": "p",
     "mode": "plain",
-    "text": "Booths are not sold online. They are arranged with the exhibition PIC by WhatsApp or WeChat. Viewing a booth on the floorplan or contacting the PIC does not reserve it. The organizer confirms booth units, area and price in a quotation; booth allocation is confirmed separately by Operations."
+    "text": "Booths are not sold online. They are arranged with the exhibition PIC by WhatsApp or WeChat. Viewing a booth on the floorplan or contacting the PIC does not reserve it. Booth units, area and price are agreed with the PIC. The organizer then prepares the contract and invoice and shows the confirmed booth and these documents in your account."
    },
    {
     "key": "registration-payment-terms.7",

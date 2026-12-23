@@ -81,7 +81,7 @@
    },
    "fields": {
     "registration-payment-terms.0": "LEGAL · Version 1.1 · 23 December 2026",
-    "registration-payment-terms.2": "These terms apply to visitor registration, conference seats and exhibitor booth bookings for IMDX 2027. Prepared draft — to be reviewed by the organizer's legal counsel before public launch. Prices and fees are stated only in your official quotation or invoice.",
+    "registration-payment-terms.2": "These terms apply to visitor registration, conference seats and exhibitor booth bookings for IMDX 2027. Prepared draft — to be reviewed by the organizer's legal counsel before public launch. Conference fees are the prices listed on this website; booth prices are stated only in your contract or invoice.",
     "registration-payment-terms.3": "1. Payments",
     "registration-payment-terms.5": "2. Booths",
     "registration-payment-terms.7": "3. Cancellations and refunds",
@@ -90,7 +90,7 @@
    "blocks": [
     [
      "4. Invoices, deposits and due dates",
-     "- Quotations and invoices are issued in Indonesian Rupiah (IDR) unless stated otherwise; taxes are shown as separate lines where applicable.\n- Booth bookings require a down payment (deposit) of at least 50% of the invoice within 14 days of the invoice date and full payment no later than 30 days before the event.\n- Conference seats are payable in full by the invoice due date.\n- Booth allocation and conference access are confirmed only after the payment is verified: by Midtrans for online payments, or by Finance against the bank statement for transfers."
+     "- Invoices are issued in Indonesian Rupiah (IDR) unless stated otherwise.\n- Unless your booth contract states otherwise, booth bookings require a down payment (deposit) of at least 50% of the invoice within 14 days of the invoice date and full payment no later than 30 days before the event.\n- Conference seats are payable in full by the invoice due date.\n- Your booth is confirmed by the organizer once it is agreed with the PIC.\n- Conference access is confirmed only after the payment is verified: by Midtrans for online payments, or by Finance against the bank statement for transfers."
     ],
     [
      "5. Passes and admission",
@@ -114,18 +114,18 @@
    "fields": {
     "registration-payment-terms.0": "法律 · 1.1版 · 2026年12月23日",
     "registration-payment-terms.1": "注册与付款条款",
-    "registration-payment-terms.2": "本条款适用于IMDX 2027的观众登记、会议席位及参展商展位预订。本文为拟定草案，正式公开前须经主办方法律顾问审核。价格与费用仅以您的正式报价单或发票为准。",
+    "registration-payment-terms.2": "本条款适用于IMDX 2027的观众登记、会议席位及参展商展位预订。本文为拟定草案，正式公开前须经主办方法律顾问审核。会议费用以本网站所列价格为准；展位价格仅以您的合同或发票为准。",
     "registration-payment-terms.3": "1. 付款",
-    "registration-payment-terms.4": "付费会议席位可通过Midtrans在线付款，或通过人工银行转账支付至正式发票所示的账户。展位由主办方开具发票，并通过人工银行转账付款。在线付款经Midtrans核实后确认。上传转账凭证并不代表付款已确认；财务部门将根据银行流水确认到账。",
+    "registration-payment-terms.4": "付费会议席位可通过Midtrans在线付款或银行转账付款。选择银行转账时，请通过WhatsApp或微信联系主办方；载有银行账户的正式发票随后将添加到您的账户中。展位由主办方开具发票，并按合同约定付款。在线付款经Midtrans核实后确认。上传转账凭证并不代表付款已确认；财务部门将根据银行流水确认到账。",
     "registration-payment-terms.5": "2. 展位",
-    "registration-payment-terms.6": "展位不在线销售，由展会负责人通过WhatsApp或微信对接。在展位图上查看展位或联系负责人并不代表已预订。主办方将在报价中确认展位、面积和价格；展位分配由运营部门另行确认。",
+    "registration-payment-terms.6": "展位不在线销售，由展会负责人通过WhatsApp或微信对接。在展位图上查看展位或联系负责人并不代表已预订。展位、面积和价格与负责人商定。随后主办方准备合同和发票，并在您的账户中显示已确认的展位及上述文件。",
     "registration-payment-terms.7": "3. 取消与退款",
     "registration-payment-terms.8": "取消须以书面形式提出（账户留言或电子邮件）。会议席位：于活动开始前至少30天取消的，退还已付金额并扣除10%的手续费；不足30天的，不予退款，但可免费转让给同事。展位：于活动开始前90天以上取消的，扣留展位费的50%；90天及以内取消的，扣留100%。如主办方取消或延期活动，已付款项可全额退还或按您的选择转至新日期。退款将在批准后30天内通过银行转账（在线付款则通过Midtrans）退回付款账户，银行手续费由收款方承担。"
    },
    "blocks": [
     [
      "4. 发票、定金与付款期限",
-     "- 报价单和发票以印尼盾（IDR）开具，另有说明的除外；适用的税费将单独列示。\n- 展位预订须在发票开具之日起14天内支付不低于发票金额50%的定金，并最迟于活动开始前30天付清全款。\n- 会议席位须在发票到期日前全额支付。\n- 付款核实后方确认展位分配及会议入场资格：在线付款由Midtrans核实，银行转账由财务部门根据银行流水核实。"
+     "- 发票以印尼盾（IDR）开具，另有说明的除外。\n- 除展位合同另有约定外，展位预订须在发票开具之日起14天内支付不低于发票金额50%的定金，并最迟于活动开始前30天付清全款。\n- 会议席位须在发票到期日前全额支付。\n- 展位经与负责人商定后，由主办方确认。\n- 付款核实后方确认会议入场资格：在线付款由Midtrans核实，银行转账由财务部门根据银行流水核实。"
     ],
     [
      "5. 证件与入场",

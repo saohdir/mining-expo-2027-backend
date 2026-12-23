@@ -4,11 +4,12 @@ import {z} from "zod";
 import {db} from "@/lib/db";
 import {admin} from "@/lib/auth";
 import {failure, HttpError} from "@/lib/errors";
-import {uniqueOfferedIds} from "@/lib/booth-offers";
+import {bookingUnitIds, isConfirmable, MAX_UNITS} from "@/lib/booth-booking";
 import {holdExpiryFromHours} from "@/lib/floorplan-safety";
 
 const createSchema = z.object({
   expiresInHours: z.number().int().min(1).max(168),
+  unitIds: z.array(z.string().uuid()).min(1).max(MAX_UNITS).optional(),
   reason: z.string().trim().min(8).max(500)
 }).strict();
 const releaseSchema = z.object({
@@ -39,8 +40,8 @@ export async function GET(_req: NextRequest, {params}: {params: Promise<{id: str
   } catch (error) {return failure(error);}
 }
 
-/** Operations may reserve ONLY the complete accepted quotation. Preferences,
- * SALES quotes, or customer acceptance never create a physical hold.
+/** Operations may keep the booths of an open booking reserved while the customer and the PIC settle the deal.
+ * Recording a booking never reserves a booth by itself.
  */
 export async function POST(req: NextRequest, {params}: {params: Promise<{id: string}>}) {
   try {
@@ -52,25 +53,20 @@ export async function POST(req: NextRequest, {params}: {params: Promise<{id: str
       const request = await tx.boothRequest.findUnique({
         where: {id},
         include: {
-          floorplan: {select: {status: true, versionNo: true}},
+          floorplan: {select: {status: true}},
           offers: {orderBy: {revision: "desc"}, take: 1},
           assignments: {where: {active: true}, select: {id: true}}
         }
       });
       if (!request) throw new HttpError(404, "NOT_FOUND", "Booth request missing.");
-      if (!["ACCEPTED", "WAITING_INVOICE", "INVOICED", "ALLOCATION_PENDING"].includes(request.status)) {
-        throw new HttpError(409, "HOLD_NOT_ALLOWED", "Only accepted unallocated bookings can be held.");
+      if (!isConfirmable(request.status)) {
+        throw new HttpError(409, "HOLD_NOT_ALLOWED", "Only open bookings can be held.");
       }
       if (request.assignments.length) throw new HttpError(409, "ALREADY_ASSIGNED", "Booking already allocated.");
-      const offer = request.offers[0];
-      if (!offer || !offer.acceptedAt) {
-        throw new HttpError(409, "OFFER_NOT_ACCEPTED", "Customer has not accepted the latest offer.");
-      }
-      if (request.floorplan.status !== "PUBLISHED" ||
-          request.floorplan.versionNo !== offer.floorplanVersionNo) {
+      if (request.floorplan.status !== "PUBLISHED") {
         throw new HttpError(409, "FLOORPLAN_CHANGED", "Published plan has changed; reconcile before holding.");
       }
-      const unitIds = uniqueOfferedIds(offer.offeredUnitIds);
+      const unitIds = bookingUnitIds(input.unitIds, request);
       const units = await tx.boothUnit.findMany({
         where: {id: {in: unitIds}, floorplanId: request.floorplanId},
         select: {id: true, status: true}
@@ -97,7 +93,7 @@ export async function POST(req: NextRequest, {params}: {params: Promise<{id: str
       }
       await tx.auditLog.create({
         data: {adminId: actor.id, action: "BOOTH_HOLD_CREATED", resourceType: "BoothRequest",
-          resourceId: id, afterState: {offerId: offer.id, holdIds: created, unitIds,
+          resourceId: id, afterState: {holdIds: created, unitIds,
             expiresAt: expiresAt.toISOString(), reason: input.reason}}
       });
       return {holdIds: created, expiresAt};

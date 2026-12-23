@@ -69,16 +69,14 @@ test("Old admin operations remain available separately from new Overview",()=>{
   assert.match(read("src/app/admin/components/CmsShell.tsx"),/admin\/workspace\?section=finance/);
 });
 
-test("Exhibitor detail separates booked, offered, assigned and financial domain statuses",()=>{
+test("Booth detail separates the recorded booking from the confirmed booths, with its documents",()=>{
   const source=read("src/app/admin/booths/page.tsx");
   const endpoint=read("src/app/api/admin/booth-requests/route.ts");
   assert.match(source,/imdx-cms-booth-compare/);
-  assert.match(source,/01 \/ BOOKED/);
-  assert.match(source,/OFFERED/);
-  assert.match(source,/ASSIGNED/);
+  assert.match(source,/01 \/ RECORDED/);
+  assert.match(source,/02 \/ CONFIRMED/);
+  assert.match(source,/<BoothDocuments/);
   assert.match(source,/domain="Booth request"/);
-  assert.match(source,/domain="Invoice"/);
-  assert.match(source,/domain="Payment"/);
   assert.match(source,/domain="Assignment"/);
   assert.match(endpoint,/invoices: \{orderBy: \{createdAt: "desc"\}/);
 });

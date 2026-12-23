@@ -25,6 +25,10 @@ const deliver=async(to:string,subject:string,body:string)=>{
 };
 let currentKey="";
 type Payload={id?:string;invoiceId?:string;boothRequestId?:string};
+const BOOTH_MAIL:Record<string,[string,string]>={
+ BOOTH_ASSIGNED:["IMDX — your booth is confirmed","The organizer confirmed your IMDX 2027 booth. Sign in to see your booth and its documents: "],
+ BOOTH_DOCUMENT_ADDED:["IMDX — new booth document","The organizer added a document to your IMDX 2027 booth booking. Sign in to download it: "],
+ BOOTH_RELEASED:["IMDX — your booth booking changed","The organizer changed your IMDX 2027 booth booking, and the booth is no longer shown on your account. Contact the exhibition PIC if you have questions: "]};
 async function processJob(topic:string,p:Payload,dedupeKey=""){
  if(topic==="CRM_SYNC")return deliverCrm(db,p as never,dedupeKey);
  if(topic==="WHATSAPP_SEND"){await deliverWhatsApp(db,p as never);return;}
@@ -37,24 +41,21 @@ async function processJob(topic:string,p:Payload,dedupeKey=""){
  if(topic==="BOOTH_REQUEST_RECEIVED")return deliver(toAdmin,"IMDX 2027 — new exhibitor booth request","A new exhibitor booth request requires review in the secure CMS. Reference: "+id+"\nOpen: "+portal+"/admin");
  if(b.account.email)return deliver(b.account.email,"IMDX booth request status","Your IMDX 2027 booth request status changed to "+b.status+". Sign in to view details: "+portal+"/account");return;
  }
- if(["BOOTH_OFFER_READY","BOOTH_ASSIGNED"].includes(topic)){
+ if(topic==="BOOTH_OFFER_READY")return; // Quotations are no longer approved online: nothing to announce for jobs left from before.
+ if(BOOTH_MAIL[topic]){
   const requestId=p.boothRequestId;
   if(!requestId)throw Error("Missing booth request reference");
   const booking=await db.boothRequest.findUnique({where:{id:requestId},include:{account:true}});
   if(!booking)throw Error("Booth request missing");
   if(!booking.account.email)return;
-  return deliver(booking.account.email,
-    topic==="BOOTH_OFFER_READY"?"IMDX — revised booth quotation":"IMDX — booth allocation update",
-    topic==="BOOTH_OFFER_READY"?
-      "An organizer quotation is ready for your review. Sign in to view the latest revision and accept it if appropriate: "+portal+"/account":
-      "Your IMDX booth allocation has been updated. Sign in to view the approved units: "+portal+"/account");
+  return deliver(booking.account.email,BOOTH_MAIL[topic][0],BOOTH_MAIL[topic][1]+portal+"/account?tab=booth");
  }
  if(topic==="ENROLLMENT_REVIEWED"){const id=(p as Payload & {enrollmentId?:string}).enrollmentId;if(!id)throw Error("Registration id missing");const r=await db.enrollment.findUnique({where:{id},include:{account:true}});if(!r||!r.account.email)throw Error("Missing registration email");return deliver(r.account.email,"IMDX registration decision","Your "+r.type+" registration is now "+r.status+". Sign in to your dashboard: "+portal+"/account");}
- if(topic==="MANUAL_PAYMENT_REQUEST"){if(!p.id)throw Error("Missing payment request id");return deliver(toAdmin,"IMDX 2027 — manual invoice requested","A customer has requested manual bank-transfer billing. Open CMS to review and issue an invoice. Reference: "+p.id+"\n"+portal+"/admin");}
+ if(topic==="MANUAL_PAYMENT_REQUEST"){if(!p.id)throw Error("Missing payment request id");return deliver(toAdmin,"IMDX 2027 — manual invoice requested","A customer wants to pay for a conference by bank transfer and was sent to the PIC on WhatsApp or WeChat. Prepare the invoice and upload it in the CMS. Reference: "+p.id+"\n"+portal+"/admin");}
  if(topic==="PAYMENT_PROOF_UPLOADED"){if(!p.invoiceId)throw Error("Missing invoice id");return deliver(toAdmin,"IMDX 2027 — payment proof uploaded","A customer uploaded a transfer proof. It is NOT a payment confirmation. Verify against the bank statement in the CMS: "+portal+"/admin/payments");}
  if(["INVOICE_ISSUED","INVOICE_EMAIL_SEND","PAYMENT_VERIFIED","ONLINE_PAYMENT_RECEIVED","PAYMENT_CORRECTED","REFUND_RECORDED","BOOKING_CANCELLED","PAYMENT_PROOF_REJECTED"].includes(topic)){if(!p.invoiceId)throw Error("Missing invoice id");
  const inv=await db.invoice.findUnique({where:{id:p.invoiceId},include:{account:true}});if(!inv||!inv.account.email)throw Error("Invoice/customer email unavailable");
- const notice:Record<string,[string,string]>={PAYMENT_CORRECTED:["IMDX — payment record corrected","Finance corrected a payment entry on invoice "],REFUND_RECORDED:["IMDX — refund recorded","Finance recorded a refund on invoice "],BOOKING_CANCELLED:["IMDX — booking cancelled","Invoice "+""],PAYMENT_PROOF_REJECTED:["IMDX — transfer proof needs attention","Finance could not match a transfer proof for invoice "]};
+ const notice:Record<string,[string,string]>={PAYMENT_CORRECTED:["IMDX — payment status changed","Finance undid the verification of a payment on invoice "],REFUND_RECORDED:["IMDX — refund recorded","Finance recorded a refund on invoice "],BOOKING_CANCELLED:["IMDX — booking cancelled","Invoice "+""],PAYMENT_PROOF_REJECTED:["IMDX — transfer proof needs attention","Finance could not match a transfer proof for invoice "]};
  if(notice[topic])return deliver(inv.account.email,notice[topic][0],notice[topic][1]+inv.number+(topic==="BOOKING_CANCELLED"?" was cancelled.":"")+" Sign in to view the current status: "+portal+"/account");
  if(topic==="PAYMENT_VERIFIED")return deliver(inv.account.email,"IMDX — payment status updated","Finance has reviewed a manual transfer on your invoice "+inv.number+". Sign in to view your current confirmed balance: "+portal+"/account");
  if(topic==="ONLINE_PAYMENT_RECEIVED")return deliver(inv.account.email,"IMDX — online payment received","We received your online payment for invoice "+inv.number+". Sign in to see your booking, receipt and pass: "+portal+"/account");

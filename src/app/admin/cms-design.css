@@ -370,9 +370,10 @@ body:has(.imdx-cms){background:var(--color-bg-page,#F9F0E2)}
   .imdx-cms .imdx-cms-timezone{grid-column:1}
 }
 
-/* FR-142/143: nonbinding preference → accepted commercial offer → final allocation. */
+/* FR-142/143: recorded booking → confirmed booths. */
 .imdx-cms-booth-status-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 22px}
 .imdx-cms-booth-compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.imdx-cms-booth-compare.is-two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .imdx-cms-booth-compare>article{display:flex;flex-direction:column;min-width:0;gap:7px;padding:20px;border:2px solid var(--color-border-default);border-top:2px solid var(--color-brand-600);border-radius:8px;background:var(--color-surface-card-soft)}
 .imdx-cms-booth-compare h3{font-weight:500;font-size:clamp(20px,2.5vw,27px);margin:0;overflow-wrap:anywhere;letter-spacing:-.045em;color:var(--color-text-primary)}
 .imdx-cms-booth-compare p{font-size:14px;font-weight:500;color:var(--color-text-primary);margin:0;overflow-wrap:anywhere}

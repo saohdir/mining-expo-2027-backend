@@ -3,7 +3,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {PrismaClient} from "@prisma/client";
-import {adminLogin, customerSignup, recordBooth, Client} from "./lib.mjs";
+import {adminLogin, customerSignup, recordBooth, Client, uploadInvoice, legacyInvoice} from "./lib.mjs";
 
 const FAKE = "http://127.0.0.1:3197", KEY = process.env.MIDTRANS_SERVER_KEY;
 const db = new PrismaClient(), run = Date.now().toString(36), S = {}, R = {};
@@ -85,11 +85,13 @@ test("manual transfer stays available, also after an online attempt; money that 
   const g = await db.gatewayPayment.findUnique({where: {orderId}}); assert.equal(g.status, "REVIEW"); assert.equal(g.transferId, null);
   assert.equal((await invoiceOf(c, invoiceId)).ledger.length, 1, "not credited twice");
   assert.equal(await db.notification.count({where: {type: "ONLINE_PAYMENT_NEEDS_REVIEW", recordId: invoiceId, audienceRole: "FINANCE"}}), 1);
-  // Purely manual route: request → draft → issue, unchanged.
+  // Purely manual route: request → Finance uploads the invoice; a draft from the former editor still blocks an online payment.
   const m = await book("m"); ok(await m.c.post("/api/customer/manual-payment-request", {enrollmentId: m.enrollmentId}), 201, "request invoice");
-  const d = await R.FINANCE.post("/api/admin/invoices", {accountId: (await m.c.get("/api/customer/me")).body.id, enrollmentId: m.enrollmentId, items: [{description: "Seat", quantity: 1, unitPriceMinor: "2500000"}]}); ok(d, 201, "draft");
+  const accountId = (await m.c.get("/api/customer/me")).body.id, old = await legacyInvoice(db, {accountId, enrollmentId: m.enrollmentId, amount: 2500000, status: "DRAFT"});
   const early = await m.c.post("/api/customer/online-payment", {enrollmentId: m.enrollmentId}); ok(early, 409, "draft"); assert.equal(early.body.error, "INVOICE_IN_PREPARATION");
-  ok(await R.FINANCE.post(`/api/admin/invoices/${d.body.id}/issue`, {}), 200, "issue");
+  await db.invoice.update({where: {id: old.id}, data: {status: "CANCELLED"}});
+  const d = await uploadInvoice(R.FINANCE, {accountId, enrollmentId: m.enrollmentId, amountMinor: 2500000}); ok(d, 201, "upload");
+  assert.equal((await invoiceOf(m.c, d.body.id)).bankDetails, null, "the uploaded file states the bank account");
   const o = await m.c.post("/api/customer/online-payment", {invoiceId: d.body.id}); ok(o, 200, "customer may still switch to online"); assert.equal(o.body.invoiceId, d.body.id);
 });
 

@@ -17,34 +17,23 @@ export async function POST(req: NextRequest) {
     const account = await customer();
     const input = schema.parse(await req.json());
 
-    if (input.enrollmentId) {
-      const enrollment = await db.enrollment.findFirst({
-        where: {id: input.enrollmentId, accountId: account.id, type: "CONFERENCE"},
-        include: {conference: true}
-      });
-      if (!enrollment) throw new HttpError(404, "BOOKING_NOT_FOUND", "Conference booking not found.");
-      if (["REJECTED", "CANCELLED", "CONFIRMED"].includes(enrollment.status)) {
-        throw new HttpError(409, "BOOKING_NOT_PAYABLE",
-          "This conference booking cannot request a new invoice in its current state.");
-      }
-      if (!enrollment.conference || enrollment.conference.feeMinor === null) {
-        throw new HttpError(409, "FEE_NOT_APPROVED", "Conference fee has not been approved.");
-      }
-      if (enrollment.conference.feeMinor === 0n) {
-        throw new HttpError(409, "FREE_CONFERENCE",
-          "This conference is free; organizer confirmation does not require an invoice.");
-      }
-    } else {
-      const booth = await db.boothRequest.findFirst({
-        where: {id: input.boothRequestId, accountId: account.id},
-        include: {offers: {orderBy: {revision: "desc"}, take: 1}}
-      });
-      if (!booth) throw new HttpError(404, "BOOKING_NOT_FOUND", "Booth request not found.");
-      if (!["ACCEPTED", "WAITING_INVOICE", "INVOICED", "ALLOCATION_PENDING"].includes(booth.status) ||
-          !booth.offers[0]?.acceptedAt) {
-        throw new HttpError(409, "OFFER_NOT_ACCEPTED",
-          "Accept the latest organizer quotation before requesting an invoice.");
-      }
+    // Booth contracts and invoices are prepared by the organizer outside the system and shared as files.
+    if (input.boothRequestId) throw new HttpError(403, "BOOTH_VIA_PIC", "Booth invoices are arranged through the exhibition PIC.");
+    const enrollment = await db.enrollment.findFirst({
+      where: {id: input.enrollmentId, accountId: account.id, type: "CONFERENCE"},
+      include: {conference: true}
+    });
+    if (!enrollment) throw new HttpError(404, "BOOKING_NOT_FOUND", "Conference booking not found.");
+    if (["REJECTED", "CANCELLED", "CONFIRMED"].includes(enrollment.status)) {
+      throw new HttpError(409, "BOOKING_NOT_PAYABLE",
+        "This conference booking cannot request a new invoice in its current state.");
+    }
+    if (!enrollment.conference || enrollment.conference.feeMinor === null) {
+      throw new HttpError(409, "FEE_NOT_APPROVED", "Conference fee has not been approved.");
+    }
+    if (enrollment.conference.feeMinor === 0n) {
+      throw new HttpError(409, "FREE_CONFERENCE",
+        "This conference is free; organizer confirmation does not require an invoice.");
     }
 
     const request = await db.$transaction(async tx => {
@@ -52,7 +41,7 @@ export async function POST(req: NextRequest) {
         where: {
           accountId: account.id,
           enrollmentId: input.enrollmentId ?? null,
-          boothRequestId: input.boothRequestId ?? null,
+          boothRequestId: null,
           status: {not: "CANCELLED"}
         }
       });
@@ -62,8 +51,7 @@ export async function POST(req: NextRequest) {
       const created = await tx.manualPaymentRequest.create({
         data: {
           accountId: account.id,
-          enrollmentId: input.enrollmentId,
-          boothRequestId: input.boothRequestId
+          enrollmentId: input.enrollmentId
         }
       });
       await tx.notification.create({

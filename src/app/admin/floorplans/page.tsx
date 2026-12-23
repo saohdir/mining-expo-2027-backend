@@ -153,7 +153,7 @@ export default function FloorplanEditor(){
    const st=plan.status,kindLabel=st==="DRAFT"?"draft":st==="ARCHIVED"?"version":"floor";
    const ok=await ask({title:`Delete the ${kindLabel} “${plan.title}” (v${plan.versionNo})?`,tone:"danger",confirmLabel:"Yes, delete",typed:"DELETE",
      changes:[st==="DRAFT"?"The draft and its booths are deleted.":st==="ARCHIVED"?"This old version and its booths are deleted.":"The inactive floor and its booths are deleted."],
-     impact:[...(st==="PUBLISHED"?["If the floor still has booking history (requests, holds or assignments), it is moved to Archived versions instead, so invoices and quotations keep their booths."]:[]),
+     impact:[...(st==="PUBLISHED"?["If the floor still has booking history (requests, holds or assignments), it is moved to Archived versions instead, so invoices and earlier bookings keep their booths."]:[]),
        "This cannot be undone."],reason:{min:0,label:"Reason (optional)"}});
    if(!ok)return;
    await run(async()=>{const r=await api("/api/admin/floorplans/"+plan.id,"DELETE",{reason:ok.reason});const list=await refresh();setPlan(null);setUnits([]);

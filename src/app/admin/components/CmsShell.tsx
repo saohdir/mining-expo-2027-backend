@@ -72,7 +72,7 @@ const navGroups:Group[]=[
   ]},
   {title:"Exhibition",items:[
     {label:"Booth bookings",href:"/admin/booths",icon:"booths",roles:STAFF},
-    {label:"Booth PIC contact",href:"/admin/booth-contact",icon:"users",roles:["SUPER_ADMIN","SALES","OPERATIONS"]},
+    {label:"PIC contacts",href:"/admin/booth-contact",icon:"users",roles:["SUPER_ADMIN","SALES","OPERATIONS"]},
     {label:"Floorplans",href:"/admin/floorplans",icon:"floorplan",roles:STAFF}
   ]},
   {title:"Finance",items:[
@@ -82,7 +82,7 @@ const navGroups:Group[]=[
   {title:"On-site",items:[
     {label:"Gate QR scanner",href:"/admin/check-in",icon:"scan",roles:["SUPER_ADMIN","OPERATIONS","CHECKIN_STAFF"]},
     {label:"Gates & passes",href:"/admin/check-in/settings",icon:"shield",roles:["SUPER_ADMIN","OPERATIONS"]},
-    {label:"Pre-registration & badges",href:"/admin/bulk",icon:"file",roles:["SUPER_ADMIN","OPERATIONS"]}
+    {label:"Badges & e-mails",href:"/admin/bulk",icon:"file",roles:["SUPER_ADMIN","OPERATIONS"]}
   ]},
   {title:"Conferences",items:[
     {label:"Programmes",href:"/admin/programmes",icon:"calendar",roles:["SUPER_ADMIN","SALES","OPERATIONS","CONTENT_EDITOR","FINANCE"]},
@@ -102,7 +102,6 @@ const navGroups:Group[]=[
   {title:"Settings",collapsible:true,items:[
     {label:"Event settings",href:"/admin/workspace?section=settings",icon:"settings",roles:SA},
     {label:"Staff & roles",href:"/admin/staff",icon:"shield",roles:SA},
-    {label:"Invoice taxes & fees",href:"/admin/invoice-charges",icon:"invoice",roles:FIN},
     {label:"Fee estimator",href:"/admin/estimator",icon:"invoice",roles:FIN},
     {label:"System status",href:"/admin/settings",icon:"activity",roles:SA},
     {label:"Data requests",href:"/admin/data-requests",icon:"shield",roles:SA},

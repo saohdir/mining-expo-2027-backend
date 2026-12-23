@@ -1,8 +1,10 @@
 // Shared helpers for API-level E2E tests against a running IMDX app.
 // Run only against a LOCAL or disposable test environment — never UAT/production data.
 import fs from "node:fs";
+import {createHash,randomBytes} from "node:crypto";
 export const BASE = process.env.E2E_BASE_URL || "http://localhost:3100";
 export const MAIL = process.env.E2E_MAIL_FILE || "/var/tmp/imdx-s1/mail.jsonl";
+export const PDF = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n");
 export class Client {
   constructor(name){this.name=name;this.jar=new Map();}
   async req(method,path,body){
@@ -10,6 +12,14 @@ export class Client {
     if(this.jar.size)headers.cookie=[...this.jar].map(([k,v])=>k+"="+v).join("; ");
     const res=await fetch(BASE+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),redirect:"manual"});
     for(const c of res.headers.getSetCookie?.()||[]){const [kv]=c.split(";");const i=kv.indexOf("=");const k=kv.slice(0,i),v=kv.slice(i+1);if(!v||/Max-Age=0/i.test(c))this.jar.delete(k);else this.jar.set(k,v);}
+    const text=await res.text();let json;try{json=JSON.parse(text)}catch{json=text}
+    return {status:res.status,body:json,headers:res.headers};
+  }
+  /** Multipart upload, as the CMS and the portal send files. */
+  async form(path,fields,file,method="POST"){
+    const fd=new FormData();for(const [k,v] of Object.entries(fields))fd.set(k,v);
+    if(file)fd.set("file",new Blob([file.bytes??PDF],{type:file.type??"application/pdf"}),file.name??"document.pdf");
+    const res=await fetch(BASE+path,{method,headers:{origin:BASE,cookie:[...this.jar].map(([k,v])=>k+"="+v).join("; ")},body:fd});
     const text=await res.text();let json;try{json=JSON.parse(text)}catch{json=text}
     return {status:res.status,body:json,headers:res.headers};
   }
@@ -74,6 +84,23 @@ export async function legacyCustomer(db,email,name,password=TEST_PASSWORD){
 export async function recordBooth(staff,customer,body){
   const me=(await customer.get("/api/customer/me")).body;
   return staff.post("/api/admin/booth-requests",{accountId:me.id,company:"Test Co",picName:"Test PIC",products:"Mining equipment",reason:"Agreed with the PIC by WhatsApp",...body});
+}
+/** Finance uploads the invoice of a conference booking that is paid by bank transfer (issued at once). */
+let invoiceNo=0;
+export async function uploadInvoice(staff,{accountId,enrollmentId,amountMinor,number}){
+  return staff.form("/api/admin/invoices",{accountId,enrollmentId,amountMinor:String(amountMinor),number:number??`E2E-${Date.now().toString(36)}-${++invoiceNo}`},{name:"invoice.pdf"});
+}
+/** An invoice created by the system before invoices were uploaded (still payable, revisable and readable). */
+export async function legacyInvoice(db,{accountId,enrollmentId,boothRequestId,amount,status="ISSUED",minimumDp=0}){
+  const total=BigInt(amount);
+  return db.invoice.create({data:{number:(status==="DRAFT"?"DRAFT-":"OLD-")+Date.now().toString(36)+"-"+(++invoiceNo),accountId,enrollmentId,boothRequestId,status,issuedAt:status==="DRAFT"?null:new Date(),totalMinor:total,minimumDpMinor:BigInt(minimumDp),
+    items:{create:[{description:"Earlier invoice",quantity:1,unitPriceMinor:total,amountMinor:total,kind:"ITEM"}]}}});
+}
+/** A pre-registration invitation sent before CSV pre-registration was removed; returns the token of its link. */
+export async function oldInvitation(db,eventId,email,fullName){
+  const token=randomBytes(32).toString("base64url");
+  await db.invitation.create({data:{kind:"PREREGISTERED_VISITOR",inviterAccountId:"system:e2e",eventId,email,fullName,tokenHash:createHash("sha256").update(token).digest("hex"),expiresAt:new Date(Date.now()+86400000)}});
+  return token;
 }
 /** Completes the details of a legacy account: salutation, job, company and a WhatsApp number verified by OTP
  * (SMS_PROVIDER=mailpit in the harness → code arrives in the SMTP sink). */

@@ -1,4 +1,4 @@
-// FR-154 scheduled mailouts (maker-checker, worker send) + attendance reconciliation; FR-059 group discount line.
+// FR-154 scheduled mailouts (maker-checker, worker send) + attendance reconciliation.
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -48,20 +48,5 @@ test("FR-154 reconciliation: expected vs arrived from upload; RBAC; CSV", async 
   const c = await R.OPERATIONS.post("/api/admin/reports/reconciliation", {csv, format: "csv"});
   assert.equal(c.status, 200); assert.match(String(c.body), /^status,email,name/);
   ok(await R.OPERATIONS.post("/api/admin/reports/reconciliation", {csv: "name\nx"}), 400, "email column required");
-});
-
-test("FR-059 group discount: configured tier adds a DISCOUNT line and VAT on the discounted base", async () => {
-  const FIN = await adminLogin("FINANCE");
-  const conf = await db.conference.create({data: {eventId: S.ev.id, title: "Discount programme " + run, slug: "disc-" + run, published: true, capacity: 20, feeMinor: 1000000n}});
-  const groupId = "00000000-0000-4000-8000-" + Date.now().toString().slice(-12).padStart(12, "0");
-  const people = [];
-  for (const n of [1, 2]) { const c = await customerSignup(`gd${n}-${run}@test.local`, "Group Delegate " + n); const me = (await c.get("/api/customer/me")).body;
-    people.push(await db.enrollment.create({data: {accountId: me.id, eventId: S.ev.id, conferenceId: conf.id, type: "CONFERENCE", status: "SUBMITTED", groupId, profileSnapshot: {fullName: "Group Delegate " + n}, consentAt: new Date()}})); }
-  try {
-    ok(await R.SUPER_ADMIN.req("PUT", "/api/admin/invoice-charges", {config: {approvedBy: "E2E Finance", approvedAt: "2026-11-01", charges: [{code: "VAT", label: "VAT", kind: "TAX", rateBps: 1100, appliesTo: ["CONFERENCE"]}], groupDiscounts: [{minDelegates: 2, rateBps: 1000}]}, reason: "Group discount test config"}), 200, "config");
-    const inv = await FIN.post("/api/admin/invoices", {accountId: people[0].accountId, enrollmentId: people[0].id, items: [{description: "Conference seat", quantity: 1, unitPriceMinor: "1000000"}]});
-    ok(inv, 201, "draft"); assert.equal(inv.body.totalMinor, "999000", "1,000,000 − 10% + 11% VAT on 900,000");
-    const lines = await db.invoiceItem.findMany({where: {invoiceId: inv.body.id}});
-    assert.deepEqual(lines.map(l => [l.kind, l.amountMinor.toString()]).sort(), [["DISCOUNT", "-100000"], ["ITEM", "1000000"], ["TAX", "99000"]]);
-  } finally { await R.SUPER_ADMIN.req("PUT", "/api/admin/invoice-charges", {config: null, reason: "Cleanup after discount test"}); }
+  ok(await R.OPERATIONS.post("/api/admin/reports/reconciliation", {}), 400, "the expected list is required");
 });

@@ -35,7 +35,7 @@ test("Workspace finance and events tabs stay navigable after CSS hides legacy si
   assert.match(page,/cms-workspace-tabs/);
   assert.match(page,/useSearchParams/);
   assert.match(page,/setTab\(requestedSection\)/);
-  assert.match(page,/setInvoiceAccount\(requestedAccount\)/);
+  assert.match(page,/setInvoiceTarget\(\{accountId:requestedAccount,enrollmentId:requestedBooking\}\)/);
   assert.match(page,/cms-payment-requests/);
   assert.match(page,/cms-invoices/);
   // Payment requests and invoices share the finance section; the menu has one "Invoices" entry for it.

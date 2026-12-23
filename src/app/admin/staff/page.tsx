@@ -7,7 +7,7 @@ import CmsStatus from "../components/CmsStatus";
 const ROLES = ["SUPER_ADMIN", "SALES", "FINANCE", "OPERATIONS", "CONTENT_EDITOR", "CHECKIN_STAFF", "VIEWER"];
 const ROLE_INFO: Record<string, string> = {
   SUPER_ADMIN: "Full access to every CMS area, settings, staff and overrides",
-  SALES: "Registrations, booth requests, quotations, invoices (no payment verification)",
+  SALES: "Registrations, booth bookings and documents; reads invoices (no invoice upload or payment verification)",
   FINANCE: "Invoices, payment verification, refunds and finance exports",
   OPERATIONS: "Registrations, floorplans, booth assignment, gates, check-in, mailouts",
   CONTENT_EDITOR: "Website pages, content, programme pages and gallery",

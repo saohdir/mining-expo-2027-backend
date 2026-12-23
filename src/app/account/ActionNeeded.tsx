@@ -1,14 +1,10 @@
 "use client";
 import type {CustomerInvoice} from "./InvoicePanel";
 
-type Me = {profile?: {fullName?: string; organization?: string | null} | null; requests?: {id: string; status: string; offers?: {acceptedAt: string | null; expiresAt: string | null}[]}[]; enrollments?: {type: string; status: string}[]};
+type Me = {profile?: {fullName?: string; organization?: string | null} | null; enrollments?: {type: string; status: string}[]};
 /** FR-119 aggregate "action needed" banners derived only from server state (AT-084). */
 export function ActionNeeded({me, invoices, go}: {me: Me; invoices: CustomerInvoice[]; go: (tab: string) => void}) {
   const items: {text: string; tab: string; urgent?: boolean}[] = [];
-  for (const r of me.requests || []) {
-    const o = r.offers?.[0];
-    if (r.status === "OFFERED" && o && !o.acceptedAt && (!o.expiresAt || new Date(o.expiresAt) > new Date())) items.push({text: "A booth quotation is waiting for your review.", tab: "booth"});
-  }
   for (const i of invoices) {
     if (i.overdue) items.push({text: `Invoice ${i.number} is overdue.`, tab: "payments", urgent: true});
     else if (["AWAITING_PAYMENT", "DP_RECEIVED"].includes(i.state)) items.push({text: `Invoice ${i.number} has an outstanding balance.`, tab: "payments"});

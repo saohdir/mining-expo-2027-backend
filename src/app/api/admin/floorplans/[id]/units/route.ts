@@ -75,7 +75,7 @@ export async function PUT(req: NextRequest, {params}: {params: Promise<{id: stri
         const ids = new Set(missing.map(u => u.id));
         const open = await tx.boothRequest.findMany({where: {floorplanId: id, status: {notIn: ["REJECTED", "CANCELLED"]}}, select: {offers: {orderBy: {revision: "desc"}, take: 1, select: {offeredUnitIds: true}}}});
         const quoted = missing.filter(u => open.some(r => Array.isArray(r.offers[0]?.offeredUnitIds) && (r.offers[0].offeredUnitIds as string[]).includes(u.id)) && ids.has(u.id));
-        if (quoted.length) throw new HttpError(409, "UNIT_IN_QUOTATION", "Booth " + quoted.map(u => u.code).join(", ") + " is part of an open quotation; revise or close the quotation before removing it.");
+        if (quoted.length) throw new HttpError(409, "UNIT_IN_QUOTATION", "Booth " + quoted.map(u => u.code).join(", ") + " is part of an open booking from the earlier online flow; confirm or cancel that booking before removing it.");
         // Removed booths disappear from customers' preferences.
         for (const r of await tx.boothRequest.findMany({where: {floorplanId: id}, select: {id: true, preferredUnitIds: true}})) {
           const prefs = Array.isArray(r.preferredUnitIds) ? (r.preferredUnitIds as string[]) : [];

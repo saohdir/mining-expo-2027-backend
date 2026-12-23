@@ -52,8 +52,8 @@ test("CMS: navigation, breadcrumb, quick search, lists, drawer, picker", {skip},
     await page.goto(BASE + "/admin/workspace?section=finance"); await page.getByRole("heading", {name: "Invoices & payment requests"}).waitFor();
     await page.getByRole("combobox", {name: "Customer"}).fill(run);
     await page.getByRole("option", {name: new RegExp(name)}).click();
-    await page.getByText("Change customer").waitFor(); await page.getByLabel("Booking to invoice").waitFor();
-    assert.equal(await page.getByRole("button", {name: "Save draft"}).isDisabled(), true, "needs a booking first");
+    await page.getByText("Change customer").waitFor(); await page.getByLabel("Conference booking").waitFor();
+    assert.equal(await page.getByTestId("invoice-upload").getByRole("button", {name: "Upload invoice"}).isDisabled(), true, "needs a booking first");
     // Tablet (1024): full sidebar labels stay visible.
     const tab = await adminPage(browser, "FINANCE", {width: 1024, height: 800});
     assert.ok(await tab.getByRole("navigation", {name: "CMS sections"}).getByRole("link", {name: "Payments"}).isVisible());
