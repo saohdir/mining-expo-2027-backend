@@ -6,8 +6,8 @@ const paymentUi=readFileSync("src/app/admin/payments/page.tsx","utf8");
 const programmeUi=readFileSync("src/app/admin/programmes/page.tsx","utf8");
 const verification=readFileSync("src/app/api/admin/invoices/[id]/verify-transfer/route.ts","utf8");
 const marketingTokens=readFileSync("src/app/globals.css","utf8");
-test("manual payment page never implements payment gateway or customer card checkout",()=>{
- for(const src of [paymentUi,paymentApi])assert.doesNotMatch(src,/midtrans|snap\.js|stripe|payment-gateway/i);
+test("payment page never embeds a checkout or card form (Midtrans runs on its own page)",()=>{
+ for(const src of [paymentUi,paymentApi])assert.doesNotMatch(src,/snap\.js|snap\.pay|clientKey|serverKey|cardNumber|stripe/i);
  assert.match(paymentUi,/confirm.*bank credit|checked the incoming funds/i);
  assert.match(verification,/requireEnabled\("invoices"\)/);
  assert.match(verification,/BANK_TRANSFER_VERIFIED/);

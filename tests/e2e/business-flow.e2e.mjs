@@ -1,10 +1,10 @@
 // PRD v1.4 S2 critical commercial flow (API level, real PostgreSQL).
-// Customer Registration → Booth Request → Quotation → Acceptance → Manual Invoice
+// Customer Registration → Booth Booking recorded by the PIC/Sales → Quotation → Acceptance → Manual Invoice
 // → Finance Verification → Operations Assignment, with negative scenarios.
 // Requires a running app with a DISPOSABLE database: see docs/S1_S2_TEST_REPORT.md.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {adminLogin, customerSignup, Client} from "./lib.mjs";
+import {adminLogin, customerSignup, recordBooth, Client} from "./lib.mjs";
 
 const run = Date.now().toString(36);
 const R = {};          // admin clients by role
@@ -47,19 +47,22 @@ test("floorplan: create draft, add units, save, reload, publish", async () => {
   assert.equal(pubView.body.units.length, 4);
 });
 
-test("customer: verified account, profile and booth preference (not a reservation)", async () => {
+test("booth deal recorded by staff for a customer account (not a reservation); customers cannot request booths themselves", async () => {
   S.cust = await customerSignup(`buyer-${run}@test.local`, "E2E Buyer");
   S.other = await customerSignup(`other-${run}@test.local`, "E2E Other");
   ok(await S.cust.patch("/api/customer/me", {fullName: "E2E Buyer", organization: "PT Uji Coba"}), 200, "profile");
   const [u1, u2] = S.units;
-  const body = {floorplanId: S.plan.id, preferredUnitIds: [u1.id], requestedAreaSqm: 18, company: "PT Uji Coba", picName: "Test PIC", products: "Mining equipment", location: "INDOOR", notes: "E2E", consent: true};
-  const r = await S.cust.post("/api/customer/booth-requests", body);
-  ok(r, 201, "booth request");
+  const body = {floorplanId: S.plan.id, preferredUnitIds: [u1.id], requestedAreaSqm: 18, company: "PT Uji Coba", picName: "Test PIC", products: "Mining equipment", notes: "E2E"};
+  const self = await S.cust.post("/api/customer/booth-requests", body); ok(self, 403, "customers contact the PIC"); assert.equal(self.body.error, "BOOTH_VIA_PIC");
+  ok(await recordBooth(R.FINANCE, S.cust, body), 403, "finance cannot record bookings");
+  ok(await recordBooth(R.SALES, S.cust, {...body, accountId: "00000000-0000-4000-8000-000000000000"}), 404, "unknown customer");
+  const r = await recordBooth(R.SALES, S.cust, body);
+  ok(r, 201, "booth booking"); assert.equal(r.body.status, "UNDER_REVIEW");
   S.requestId = r.body.id ?? r.body.request?.id ?? r.body.boothRequest?.id;
   assert.ok(S.requestId, "request id in response " + JSON.stringify(r.body));
-  const retry = await S.cust.post("/api/customer/booth-requests", body);
+  const retry = await recordBooth(R.SALES, S.cust, body);
   ok(retry, 200, "FR-066 identical retry"); assert.equal(retry.body.id, S.requestId); assert.equal(retry.body.duplicate, true);
-  const dup = await S.cust.post("/api/customer/booth-requests", {...body, preferredUnitIds: [u1.id, u1.id]});
+  const dup = await recordBooth(R.SALES, S.cust, {...body, preferredUnitIds: [u1.id, u1.id]});
   ok(dup, 400, "duplicate unit in one request");
   const pubView = await new Client("anon").get("/api/public/floorplan");
   const st = pubView.body.units.find(x => x.id === u1.id)?.status;
@@ -70,7 +73,6 @@ test("customer: verified account, profile and booth preference (not a reservatio
 test("sales: review and quotation revisions; quotation does not lock booth", async () => {
   const [u1, u2] = S.units;
   ok(await R.FINANCE.post(`/api/admin/booth-requests/${S.requestId}/offer`, {offeredUnitIds: [u1.id], quotedPriceMinor: "10000000", reason: "finance should not quote"}), 403, "finance quote");
-  ok(await R.SALES.post(`/api/admin/booth-requests/${S.requestId}/status`, {status: "UNDER_REVIEW", reason: "E2E start review"}), 200, "under review");
   const o1 = await R.SALES.post(`/api/admin/booth-requests/${S.requestId}/offer`, {offeredUnitIds: [u1.id], quotedPriceMinor: "10000000", reason: "E2E first quotation"});
   ok(o1, 201, "offer rev1");
   const o2 = await R.SALES.post(`/api/admin/booth-requests/${S.requestId}/offer`, {offeredUnitIds: [u1.id, u2.id], quotedPriceMinor: "20000000", reason: "E2E revised quotation"});
@@ -155,10 +157,9 @@ test("finance verification: only Finance, DP is partial, full payment does not a
 test("AT-068: one bank reference cannot be credited to a second invoice", async () => {
   const u3 = S.units[2];
   ok(await S.other.patch("/api/customer/me", {fullName: "E2E Other", organization: "PT Lain"}), 200, "other profile");
-  const br = await S.other.post("/api/customer/booth-requests", {floorplanId: S.plan.id, preferredUnitIds: [u3.id], requestedAreaSqm: 9, company: "PT Lain", picName: "Test PIC", products: "Mining equipment", location: "INDOOR", consent: true});
+  const br = await recordBooth(R.SALES, S.other, {floorplanId: S.plan.id, preferredUnitIds: [u3.id], requestedAreaSqm: 9, company: "PT Lain", picName: "Test PIC", products: "Mining equipment"});
   ok(br, 201, "other booth request");
   const rid = br.body.id ?? br.body.request?.id ?? br.body.boothRequest?.id;
-  ok(await R.SALES.post(`/api/admin/booth-requests/${rid}/status`, {status: "UNDER_REVIEW", reason: "E2E start review"}), 200, "review");
   const of = await R.SALES.post(`/api/admin/booth-requests/${rid}/offer`, {offeredUnitIds: [u3.id], quotedPriceMinor: "3000000", reason: "E2E quotation other"});
   ok(of, 201, "offer other");
   ok(await S.other.post(`/api/customer/booth-requests/${rid}/accept`, {offerId: of.body.offer?.id ?? of.body.id}), 200, "accept other");
@@ -183,8 +184,8 @@ test("operations assignment: atomic, Operations only, no double assignment", asy
   assert.equal(again.status, 409, "second assign → 409, got " + again.status);
   const pubView = await new Client("anon").get("/api/public/floorplan");
   for (const u of S.units.slice(0, 2)) assert.equal(pubView.body.units.find(x => x.id === u.id)?.status, "OCCUPIED", "unit occupied");
-  // A second customer cannot request an occupied unit.
-  const r = await S.other.post("/api/customer/booth-requests", {floorplanId: S.plan.id, preferredUnitIds: [S.units[0].id], requestedAreaSqm: 9, company: "PT Lain", picName: "Test PIC", products: "Mining equipment", location: "INDOOR", consent: true});
+  // An occupied unit cannot be sold to a second customer.
+  const r = await recordBooth(R.SALES, S.other, {floorplanId: S.plan.id, preferredUnitIds: [S.units[0].id], requestedAreaSqm: 9, company: "PT Lain", picName: "Test PIC", products: "Mining equipment"});
   assert.equal(r.status, 409, "occupied unit preference → 409, got " + r.status);
 });
 
@@ -207,10 +208,9 @@ test("negative: expired quotation cannot be accepted", async () => {
   const c = await customerSignup(`late-${run}@test.local`, "E2E Late");
   ok(await c.patch("/api/customer/me", {fullName: "E2E Late", organization: "PT Telat"}), 200, "profile");
   const u4 = S.units[3];
-  const br = await c.post("/api/customer/booth-requests", {floorplanId: S.plan.id, preferredUnitIds: [u4.id], requestedAreaSqm: 9, company: "PT Telat", picName: "Test PIC", products: "Mining equipment", location: "INDOOR", consent: true});
+  const br = await recordBooth(R.SALES, c, {floorplanId: S.plan.id, preferredUnitIds: [u4.id], requestedAreaSqm: 9, company: "PT Telat", picName: "Test PIC", products: "Mining equipment"});
   ok(br, 201, "request");
   const rid = br.body.id ?? br.body.request?.id;
-  ok(await R.SALES.post(`/api/admin/booth-requests/${rid}/status`, {status: "UNDER_REVIEW", reason: "E2E start review"}), 200, "review");
   const of = await R.SALES.post(`/api/admin/booth-requests/${rid}/offer`, {offeredUnitIds: [u4.id], quotedPriceMinor: "9000000", reason: "E2E short-lived quotation", expiresAt: new Date(Date.now() + 1500).toISOString()});
   ok(of, 201, "offer");
   await new Promise(r => setTimeout(r, 2000));

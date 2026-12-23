@@ -70,7 +70,7 @@ test("Portal: navigation, checklist, documents, phone bottom bar", {skip}, async
     const ctx = await browser.newContext({viewport: {width: 1280, height: 900}}); await ctx.addCookies([...c.jar].map(([n, v]) => ({name: n, value: v, url: BASE})));
     const page = await ctx.newPage(); const errors = []; page.on("pageerror", e => errors.push(e.message));
     await page.goto(BASE + "/account");
-    const tabs = page.getByRole("tablist", {name: "Account sections"});
+    const tabs = page.getByRole("tablist", {name: "Account sections"}); await tabs.waitFor();
     assert.deepEqual(await tabs.getByRole("tab").allTextContents(), ["Home", "My pass", "Conferences", "Booth", "Invoices", "Documents", "Profile"]);
     await page.getByRole("heading", {name: "Event experience"}).waitFor();
     await page.getByRole("progressbar", {name: "Event preparation progress"}).waitFor();

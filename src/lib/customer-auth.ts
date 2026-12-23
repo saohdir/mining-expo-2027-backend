@@ -38,7 +38,8 @@ export function passwordProblems(password: string, email?: string | null) {
   return p;
 }
 
-export const TOKEN_TTL_MS = {REGISTER: 15 * 60000, RESET: 30 * 60000, SETUP: 60 * 60000} as const;
+/** PHONE: registration step 3 only (send/confirm the WhatsApp code). It can never set a password. */
+export const TOKEN_TTL_MS = {REGISTER: 15 * 60000, PHONE: 30 * 60000, RESET: 30 * 60000, SETUP: 60 * 60000} as const;
 export type TokenPurpose = keyof typeof TOKEN_TTL_MS;
 /** Single-use, short-lived, hashed token; issuing a new one invalidates older ones of the same purpose. */
 export async function issueAuthToken(tx: Prisma.TransactionClient, accountId: string, purpose: TokenPurpose, ipHash?: string) {

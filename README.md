@@ -9,7 +9,7 @@ Its sibling repository mining-expo-2027-demo contains public marketing pages to 
 - /admin/check-in — CMS-only QR scanner
 - /api/* — secured API
 
-**Manual bank transfer ONLY. No payment gateway, automatic checkout or webhooks.**
+**Paid conferences: Midtrans or manual bank transfer, chosen by the customer. Booths: manual bank transfer only, arranged with the exhibition PIC.** See `docs/CLIENT_FEEDBACK_20261223.md`.
 
 No public dynamic UAT server is deployed yet and not all 159 PRD v1.4 requirements are complete.
 Read docs/IMPLEMENTATION_STATUS.md and docs/UAT_DEPLOYMENT.md before activating participant signups.

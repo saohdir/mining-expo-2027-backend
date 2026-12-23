@@ -173,7 +173,7 @@ Frontend is static HTML (`mining-expo-2027-demo`), English only, no CMS binding.
 | FR-130 | P0 | VERIFIED | `customerPaymentState` (UT) + E2E states AWAITING/DP/PAID/REFUND_PENDING/REFUNDED; overdue flag | — | — | — |
 | FR-131 | P0 | VERIFIED | `POST /api/admin/invoices/[id]/adjustments` REVERSAL/REFUND append-only; E2E AT-087 (original receipts kept, balance recomputed) | — | D-03 | — |
 | FR-132 | P0 | VERIFIED | `FINANCE_APPROVAL_THRESHOLD_MINOR` (off by default); E2E: 202 pending, maker 403, Sales 403, second Finance approves | threshold value | D-11 | — |
-| FR-151 | P0 | VERIFIED | grep: no Midtrans/Snap/webhook code | — | — | — |
+| FR-151 | P0 | VERIFIED | CHANGED 2026-12-23 by client request: Midtrans for paid conferences (`src/lib/midtrans.ts`, `tests/e2e/online-payment.e2e.mjs`); booths stay manual | — | — | — |
 | AT-069 | — | VERIFIED | E2E finance-controls | — | — | — |
 
 ## G. QR pass & admission (FR-058, 074–089, 134–137)
@@ -280,7 +280,7 @@ Frontend is static HTML (`mining-expo-2027-demo`), English only, no CMS binding.
 | NFR-10 Analytics | VERIFIED | trigger-maintained daily counters for all listed events, no PII columns (`analytics.e2e.mjs`) | — |
 | NFR-11 Maintainability | VERIFIED | TypeScript strict, ESLint (next/core-web-vitals + typescript) 0 errors in CI, typecheck + unit + E2E in CI | — |
 | NFR-12 Compliance | OWNER | rights gate on partner logos/assets, media credits | image/logo/legal permissions (D-12) |
-| NFR-13 Payment security | VERIFIED | manual transfer only, no gateway secrets/webhooks, finance verification (E2E) | — |
+| NFR-13 Payment security | VERIFIED | manual transfer verified by finance; Midtrans notifications are signature-checked and the status is read again from Midtrans; key only in the server environment (E2E) | — |
 | NFR-14 Payment reliability | VERIFIED | idempotent requests, append-only ledger, outbox retries (E2E) | — |
 | NFR-15 Transactional UX | VERIFIED | DP vs paid vs cancelled states in account/invoice UI (E2E + BR) | — |
 | NFR-16 QR privacy | VERIFIED | opaque tokens, hash lookup, sealed render token, revoke/reissue, no PII on invalid scan (E2E, AT-077) | — |

@@ -59,3 +59,13 @@ export function ParticipantDetails({p, onSaved, intro}: {p: Participant; onSaved
     {msg && <p className="micro" role="status">{msg}</p>}
   </div>;
 }
+
+/** Details are collected when the account is created, so a complete account only sees who is being registered.
+ * Accounts from before that change (or with something missing) get the form. */
+export function ParticipantSection(props: {p: Participant; onSaved: () => void; intro: string}) {
+  const [editing, setEditing] = useState(false), {p} = props;
+  if (editing || !participantComplete(p)) return <ParticipantDetails {...props} />;
+  return <div className="record" data-testid="participant-summary"><div><strong>{SAL[p.profile!.salutation!]} {p.profile!.fullName}</strong>
+    <p className="micro" style={{margin: "4px 0 0"}}>{p.profile!.jobTitle}, {p.profile!.organization} · {p.email} · {p.phone}</p></div>
+    <button type="button" className="ghost" onClick={() => setEditing(true)}>Edit details</button></div>;
+}

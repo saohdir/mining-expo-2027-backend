@@ -3,7 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
-import {BASE, lastOtp, lastLink} from "./lib.mjs";
+import {BASE, lastOtp, lastLink, legacyCustomer, testPhone} from "./lib.mjs";
 import {PrismaClient} from "@prisma/client";
 const db = new PrismaClient();
 let ev = null;
@@ -53,9 +53,12 @@ test("FR-117/119/029 customer hub: OTP sign-in, three journeys, action banners, 
   try {
     const page = await browser.newPage({viewport: {width: 390, height: 844}});
     const email = `hub-${run}@test.local`;
-    // CR-AUTH-01 registration: details → email OTP → create password → dashboard (no OTP for sign-in).
+    // CR-AUTH-01 registration: full details → email OTP → WhatsApp OTP → create password → dashboard (no OTP for sign-in).
     await page.goto(BASE + "/account?signup=1");
+    await page.getByLabel("Salutation").selectOption("BAPAK");
     await page.getByLabel("Full name").fill("Hub Tester");
+    await page.getByLabel("Job title").fill("Engineer"); await page.getByLabel("Company").fill("PT Hub");
+    const phone = testPhone(email); await page.getByLabel("WhatsApp number").fill(phone);
     await page.getByLabel("Email address").fill(email);
     await page.getByRole("checkbox", {name: /Terms/}).check();
     await page.getByRole("checkbox", {name: /Privacy/}).check();
@@ -65,6 +68,10 @@ test("FR-117/119/029 customer hub: OTP sign-in, three journeys, action banners, 
     await new Promise(r => setTimeout(r, 400));
     await page.getByLabel("Verification code").fill(lastOtp(email));
     await page.getByRole("button", {name: "Verify code"}).click();
+    await page.getByRole("heading", {name: "Verify your WhatsApp."}).waitFor(); assert.equal(await page.getByLabel("WhatsApp number").inputValue(), phone);
+    await page.getByRole("button", {name: "Send code"}).click(); await page.getByLabel("WhatsApp code").waitFor();
+    await new Promise(r => setTimeout(r, 300));
+    await page.getByLabel("WhatsApp code").fill(lastOtp(phone.slice(1) + "@whatsapp.uat.invalid")); await page.getByRole("button", {name: "Verify number"}).click();
     await page.getByLabel("Password", {exact: true}).fill("Tambang2027x");
     await page.getByLabel("Confirm password").fill("Tambang2027y");
     assert.equal(await page.getByRole("button", {name: "Create password"}).isDisabled(), true, "mismatch blocks submit");
@@ -72,7 +79,30 @@ test("FR-117/119/029 customer hub: OTP sign-in, three journeys, action banners, 
     await page.getByRole("button", {name: "Create password"}).click();
     await page.getByRole("button", {name: "Go to my dashboard"}).click();
     await page.getByRole("heading", {name: "Event experience"}).waitFor();
-    for (const t of ["Visit exhibition", "Join conference", "Reserve booth"]) await page.getByRole("heading", {name: t}).waitFor();
+    for (const t of ["Visit exhibition", "Join conference", "Rent a booth"]) await page.getByRole("heading", {name: t}).waitFor();
+    await page.getByText("No action needed right now.").waitFor();
+    await page.getByRole("button", {name: "My pass", exact: true}).click(); // phone: bottom navigation
+    // Everything was collected at sign-up, so registering is one click.
+    await page.getByTestId("participant-summary").getByText("PT Hub").waitFor();
+    const register = page.getByRole("button", {name: "Register as exhibition visitor"});
+    assert.equal(await register.isEnabled(), true, "no further details needed");
+    const reg = page.waitForResponse(r => r.url().endsWith("/api/customer/registrations") && r.request().method() === "POST");
+    await register.click();
+    const body = await (await reg).json();
+    assert.ok(body.id, "registration reference returned");
+    await page.getByAltText(/Personal entry QR pass/).waitFor({timeout: 10000});
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(overflow <= 1, "no horizontal scroll at 390px");
+  } finally { await browser.close(); }
+});
+
+test("legacy account without full details completes them before registering", {skip}, async () => {
+  const browser = await chromium.launch();
+  try {
+    const email = `legacyhub-${run}@test.local`, c = await legacyCustomer(db, email, "Legacy Hub");
+    const ctx = await browser.newContext({viewport: {width: 390, height: 844}});
+    await ctx.addCookies([...c.jar].map(([name, value]) => ({name, value, url: BASE})));
+    const page = await ctx.newPage(); await page.goto(BASE + "/account");
     await page.getByRole("region", {name: "Action needed"}).getByText("Add your company to your profile.").waitFor();
     await page.getByRole("button", {name: "My pass", exact: true}).click(); // phone: bottom navigation
     // Participant details: salutation, job, company (email from sign-up), WhatsApp verified by OTP.
@@ -85,21 +115,15 @@ test("FR-117/119/029 customer hub: OTP sign-in, three journeys, action banners, 
     await page.getByRole("button", {name: "Save details"}).click();
     await page.getByRole("button", {name: "Saved ✓"}).waitFor();
     const phone = "0812" + String(Date.now()).slice(-8);
-    await page.getByLabel("Number").fill(phone);
+    await page.getByLabel("Number", {exact: true}).fill(phone);
     await page.getByRole("radio", {name: "WhatsApp"}).check();
     await page.getByRole("button", {name: "Send code"}).click();
     await page.getByLabel("6-digit code").waitFor();
     await new Promise(r => setTimeout(r, 300));
     await page.getByLabel("6-digit code").fill(lastOtp("62" + phone.slice(1) + "@whatsapp.uat.invalid"));
     await page.getByRole("button", {name: "Verify"}).click();
-    await page.getByText("verified ✓").first().waitFor();
-    const reg = page.waitForResponse(r => r.url().endsWith("/api/customer/registrations") && r.request().method() === "POST");
-    await register.click();
-    const body = await (await reg).json();
-    assert.ok(body.id, "registration reference returned");
-    await page.getByAltText(/Personal entry QR pass/).waitFor({timeout: 10000});
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    assert.ok(overflow <= 1, "no horizontal scroll at 390px");
+    await page.getByTestId("participant-summary").waitFor();
+    assert.equal(await register.isEnabled(), true, "complete details unlock registration");
   } finally { await browser.close(); }
 });
 

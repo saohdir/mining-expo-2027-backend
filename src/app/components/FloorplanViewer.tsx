@@ -1,5 +1,6 @@
 "use client";
 import {useEffect, useMemo, useRef, useState} from "react";
+import {BoothContact} from "./BoothContact";
 import {BoothLegend, BoothShape, STATUS_LABEL as LABEL} from "./BoothMap";
 
 type Unit = {id: string; code: string; category: string; hall: string | null; zone: string | null; x: number; y: number; w: number; h: number; rotation?: number;
@@ -10,12 +11,15 @@ const size = (u: Unit) => u.lengthM && u.widthM ? `${u.lengthM} by ${u.widthM} m
 export const accessibleName = (u: Unit) => [u.code, size(u), u.areaSqm + " square metres", u.status === "AVAILABLE" && u.categoryName ? "available, " + u.categoryName : who(u)].filter(Boolean).join(", ");
 
 /** Public, read-only published map (FR-015/104/105/106/108/109, AT-091/092). Selecting an
- * AVAILABLE unit only starts an account-gated preference request — never a reservation. */
-export function FloorplanViewer({requestHref = (id: string) => "/account?request=" + encodeURIComponent(id) + "#booth"}: {requestHref?: (id: string) => string}) {
+ * AVAILABLE unit shows how to contact the exhibition PIC; booths are not requested or reserved online. */
+export function FloorplanViewer() {
   const [plan, setPlan] = useState<Plan | null>(null), [err, setErr] = useState("");
   const [q, setQ] = useState(""), [hall, setHall] = useState(""), [zone, setZone] = useState(""), [onlyAvailable, setOnlyAvailable] = useState(false);
   const [view, setView] = useState<"map" | "list">("map"), [zoom, setZoom] = useState(1), [pan, setPan] = useState({x: 0, y: 0}), [focus, setFocus] = useState<Unit | null>(null);
   const drag = useRef<{x: number; y: number; px: number; py: number} | null>(null);
+  // In the list, the detail panel sits below a long table: bring it into view.
+  const detail = useRef<HTMLElement | null>(null);
+  useEffect(() => { if (focus && view === "list") detail.current?.scrollIntoView({block: "center"}); }, [focus, view]);
   const [floor, setFloor] = useState("");
   useEffect(() => { fetch("/api/public/floorplan" + (floor ? "?floor=" + encodeURIComponent(floor) : ""), {cache: "no-store"}).then(r => r.json()).then(p => { setPlan(p); setFocus(null); setHall(""); setZone(""); }).catch(() => setErr("Floorplan is temporarily unavailable.")); }, [floor]);
   const units = useMemo(() => (plan?.units || []).filter(u => (!hall || u.hall === hall) && (!zone || u.zone === zone) && (!onlyAvailable || u.status === "AVAILABLE") &&
@@ -38,8 +42,8 @@ export function FloorplanViewer({requestHref = (id: string) => "/account?request
       <label className="consent"><input type="checkbox" checked={onlyAvailable} onChange={e => setOnlyAvailable(e.target.checked)} /> Available only</label>
       <button type="button" aria-pressed={view === "list"} onClick={() => setView(v => v === "map" ? "list" : "map")}>{view === "map" ? "Show list view" : "Show map view"}</button>
     </div>
-    {noneAvailable && <p role="status" className="warning">No booth is currently available on the published map. You may still contact the organizer.</p>}
-    <BoothLegend categories={plan.categories} units={plan.units} display={plan.display} note="Selecting an available booth sends a preference request; the organizer confirms any allocation." />
+    {noneAvailable && <p role="status" className="warning">No booth is currently available on the published map. You may still contact the exhibition PIC.</p>}
+    <BoothLegend categories={plan.categories} units={plan.units} display={plan.display} note="Select an available booth to contact the exhibition PIC. Availability can change until the organizer confirms a booking." />
     {view === "map" ? <>
       <div className="cms-row-actions" role="group" aria-label="Zoom and pan">
         <button type="button" onClick={() => setZ(zoom + 0.5)} aria-label="Zoom in">+</button><button type="button" onClick={() => setZ(zoom - 0.5)} aria-label="Zoom out">−</button>
@@ -62,10 +66,11 @@ export function FloorplanViewer({requestHref = (id: string) => "/account?request
     </> : <div className="table-scroll" role="region" aria-label="Booth list" tabIndex={0}><table className="cms-table"><caption>Booths ({units.length})</caption><thead><tr><th>Booth</th><th>Hall / zone</th><th>Size</th><th>Area</th><th>Status</th><th /></tr></thead><tbody>
       {units.map(u => <tr key={u.id}><td>{u.code}</td><td>{[u.hall, u.zone].filter(Boolean).join(" / ") || "—"}</td><td>{u.dimensionLabel || "—"}</td><td>{u.areaSqm} m²</td>
         <td>{u.status === "AVAILABLE" ? "Available" + (u.categoryName ? " · " + u.categoryName : "") : who(u)}</td>
-        <td>{u.status === "AVAILABLE" && <a href={requestHref(u.id)}>Request this area</a>}</td></tr>)}</tbody></table></div>}
-    {focus && <aside className="floorplan-detail" aria-live="polite"><h3>Booth {focus.code}</h3><p>{[focus.hall && "Hall " + focus.hall, focus.zone && "Zone " + focus.zone, focus.dimensionLabel, focus.areaSqm + " m²", focus.category].filter(Boolean).join(" · ")}</p>
+        <td>{u.status === "AVAILABLE" && <button type="button" className="ghost" aria-label={"Contact the PIC about booth " + u.code} onClick={() => setFocus(u)}>Contact PIC</button>}</td></tr>)}</tbody></table></div>}
+    {focus && <aside ref={detail} className="floorplan-detail" aria-live="polite"><h3>Booth {focus.code}</h3><p>{[focus.hall && "Hall " + focus.hall, focus.zone && "Zone " + focus.zone, focus.dimensionLabel, focus.areaSqm + " m²", focus.category].filter(Boolean).join(" · ")}</p>
       <p><strong>{focus.status === "AVAILABLE" ? "Available" : who(focus)}</strong></p>
-      {focus.status === "AVAILABLE" ? <><a className="button" href={requestHref(focus.id)}>Request this area</a><p className="micro">Sign in required. Your request is a preference only — the final booth, area and price are confirmed by the organizer.</p></> : <p className="micro">This booth cannot be requested.</p>}
+      {focus.status === "AVAILABLE" ? <BoothContact booth={focus.code} /> : <p className="micro">This booth is no longer available.</p>}
     </aside>}
+    {!(focus && focus.status === "AVAILABLE") && <BoothContact title="Interested in a booth?" />}
   </section>;
 }

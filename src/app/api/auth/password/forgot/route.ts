@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
     if (await db.authToken.count({where: {ipHash, purpose: {in: ["RESET", "SETUP"]}, createdAt: {gte: since}}}) >= Number(process.env.RESET_IP_LIMIT_PER_HOUR || 10))
       throw new HttpError(429, "TOO_MANY_REQUESTS", "Too many requests. Try again later.");
     const acc = await db.customerAccount.findFirst({where: {email}});
-    const eligible = acc && ["ACTIVE", "PENDING_VERIFICATION"].includes(acc.status) && (acc.verifiedEmailAt || acc.passwordHash);
+    const eligible = acc && (acc.status === "ACTIVE" ? acc.verifiedEmailAt || acc.passwordHash : acc.status === "PENDING_VERIFICATION" && acc.passwordHash);
     if (eligible && await db.authToken.count({where: {accountId: acc.id, purpose: {in: ["RESET", "SETUP"]}, createdAt: {gte: since}}}) < 3)
       await sendPasswordLink(acc.id, email, ipHash).catch(() => { /* delivery failures stay generic */ });
     return NextResponse.json({message: FORGOT_GENERIC}, {headers: {"Cache-Control": "no-store"}});

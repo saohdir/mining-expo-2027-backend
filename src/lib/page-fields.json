@@ -75,7 +75,7 @@
     "kind": "text",
     "tag": "a",
     "mode": "plain",
-    "text": "Booth Reservation",
+    "text": "Floorplan & Booths",
     "href": "/floorplan"
    },
    {
@@ -2077,7 +2077,7 @@
     "kind": "text",
     "tag": "p",
     "mode": "plain",
-    "text": "Secure your booth at IMDX 2027, showcase your solutions, meet the right partners, and be part of Indonesia-China's mining and energy growth."
+    "text": "Contact our exhibition PIC to rent a booth at IMDX 2027, showcase your solutions, meet the right partners, and be part of Indonesia-China's mining and energy growth."
    },
    {
     "key": "exhibitor-directory-2.12",
@@ -2113,7 +2113,7 @@
     "kind": "text",
     "tag": "span",
     "mode": "plain",
-    "text": "secure your preferred location now."
+    "text": "contact our PIC early for the best choice of location."
    },
    {
     "key": "exhibitor-directory-2.17",
@@ -3016,7 +3016,7 @@
     "kind": "text",
     "tag": "span",
     "mode": "plain",
-    "text": "AVAILABLE REQUEST AREAS"
+    "text": "BOOTHS THROUGH OUR PIC"
    },
    {
     "key": "make-your-next-connection.4",
@@ -3030,14 +3030,14 @@
     "kind": "text",
     "tag": "small",
     "mode": "plain",
-    "text": "Booth selection is subject to organizer confirmation."
+    "text": "Contact our exhibition PIC by WhatsApp or WeChat."
    },
    {
     "key": "make-your-next-connection.6",
     "kind": "text",
     "tag": "button",
     "mode": "own",
-    "text": "Reserve Booth Space"
+    "text": "Find Your Booth"
    },
    {
     "key": "make-your-next-connection.7",
@@ -3279,7 +3279,7 @@
     "kind": "text",
     "tag": "p",
     "mode": "plain",
-    "text": "Create an event account and choose your visitor or conference experience."
+    "text": "Create an event account with your details, verify your email and WhatsApp number, then choose your visitor or conference experience."
    },
    {
     "key": "from-interest-to.9",
@@ -3300,7 +3300,7 @@
     "kind": "text",
     "tag": "p",
     "mode": "plain",
-    "text": "Review your booking and request a manual bank-transfer invoice in your account."
+    "text": "Review your booking. For a paid conference, pay online or by bank transfer."
    },
    {
     "key": "from-interest-to.13",
@@ -3452,14 +3452,14 @@
     "kind": "text",
     "tag": "summary",
     "mode": "own",
-    "text": "Can I request a specific booth size?"
+    "text": "How do I rent a booth?"
    },
    {
     "key": "questions.7",
     "kind": "text",
     "tag": "p",
     "mode": "plain",
-    "text": "Yes. Sign in, choose preferred available units on the published floorplan and enter the area you need in m². Your selection is a request only — the organizer confirms the final booth, area and quotation."
+    "text": "Open the floorplan to see which booths are available, then contact our exhibition PIC by WhatsApp or WeChat. The PIC discusses the booth, size and price with you. Contacting the PIC does not reserve a booth."
    },
    {
     "key": "questions.8",
@@ -3473,7 +3473,7 @@
     "kind": "text",
     "tag": "p",
     "mode": "plain",
-    "text": "Create a verified account and select a published conference. Paid bookings use a manually issued invoice and organizer-confirmed bank transfer."
+    "text": "Create a verified account and select a published conference. For a paid conference, choose online payment or manual bank transfer. Your seat is confirmed once the payment is verified."
    },
    {
     "key": "questions.10",
@@ -3487,7 +3487,7 @@
     "kind": "text",
     "tag": "p",
     "mode": "plain",
-    "text": "Paid conference and booth bookings use organizer-issued invoices and manual bank transfers. Finance confirms payments in CMS; no automatic checkout is available."
+    "text": "Yes, for paid conferences: pay online through Midtrans, or transfer to the organizer's bank account and wait for confirmation. Booths are arranged with our exhibition PIC and paid by bank transfer."
    }
   ],
   "built-around": [
@@ -3772,7 +3772,7 @@
     "kind": "text",
     "tag": "p",
     "mode": "plain",
-    "text": "When you create an account, register, request a booth, send a contact message or attend the event we process: your name, verified email or phone, company, job title and country; your registrations, booth requests, invoices and verified payments; your consent version and time; and check-in records at event gates."
+    "text": "When you create an account, register, rent a booth, send a contact message or attend the event we process: your salutation, name, verified email and WhatsApp number, company, job title and country; your registrations, booth bookings, invoices and verified payments; your consent version and time; and check-in records at event gates."
    },
    {
     "key": "privacy-notice.5",
@@ -3786,7 +3786,7 @@
     "kind": "text",
     "tag": "p",
     "mode": "plain",
-    "text": "To verify your account, manage registrations and booth requests, issue invoices for manual bank transfer, confirm payments, issue and validate personal QR passes, respond to enquiries and report anonymised attendance. Your QR code contains only a random token, never your name or contact details."
+    "text": "To verify your account, manage registrations and booth bookings, issue invoices, process and confirm payments, issue and validate personal QR passes, respond to enquiries and report anonymised attendance. Your QR code contains only a random token, never your name or contact details."
    },
    {
     "key": "privacy-notice.7",
@@ -3800,7 +3800,7 @@
     "kind": "text",
     "tag": "p",
     "mode": "plain",
-    "text": "Only authorised organizer staff, according to their role (for example, Finance sees invoices and payments; gate staff see only what is needed to admit you). Exhibitor names are published on the floorplan only after approval."
+    "text": "Only authorised organizer staff, according to their role (for example, Finance sees invoices and payments; gate staff see only what is needed to admit you). Exhibitor names are published on the floorplan only after approval. If you choose to pay online, our payment provider Midtrans receives your name, email, phone number and the invoice amount; we never receive or store your card details."
    },
    {
     "key": "privacy-notice.9",
@@ -4056,7 +4056,7 @@
     "kind": "text",
     "tag": "p",
     "mode": "plain",
-    "text": "There is no online card or payment-gateway checkout. Paid conference seats and booths are invoiced by the organizer and paid by manual bank transfer to the account shown on your official invoice in your account. Uploading a transfer receipt does not confirm payment; Finance confirms receipt from the bank statement."
+    "text": "Paid conference seats can be paid online through Midtrans or by manual bank transfer to the account shown on your official invoice. Booths are invoiced by the organizer and paid by manual bank transfer. An online payment is confirmed after Midtrans verifies it. Uploading a transfer receipt does not confirm payment; Finance confirms receipt from the bank statement."
    },
    {
     "key": "registration-payment-terms.5",
@@ -4070,7 +4070,7 @@
     "kind": "text",
     "tag": "p",
     "mode": "plain",
-    "text": "Choosing booths on the floorplan and entering a requested area is a request only. The organizer confirms booth units, area and price in a quotation you accept; booth allocation is confirmed separately by Operations."
+    "text": "Booths are not sold online. They are arranged with the exhibition PIC by WhatsApp or WeChat. Viewing a booth on the floorplan or contacting the PIC does not reserve it. The organizer confirms booth units, area and price in a quotation; booth allocation is confirmed separately by Operations."
    },
    {
     "key": "registration-payment-terms.7",
@@ -4607,7 +4607,7 @@
     "kind": "text",
     "tag": "span",
     "mode": "plain",
-    "text": "Click “Register as Visitor”, create your account with your email address, and complete the visitor registration in your account. Your personal QR visitor pass is issued after your registration is confirmed."
+    "text": "Click “Register as Visitor”, create your account with your details, verify your email and WhatsApp number, and complete the visitor registration in your account. Your personal QR visitor pass is issued after your registration is confirmed."
    },
    {
     "key": "questions-we-ve-got-you.104",

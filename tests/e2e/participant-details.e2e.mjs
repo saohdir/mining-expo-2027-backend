@@ -1,10 +1,11 @@
 // Participant forms: visitor/conference need salutation, name, job, company, sign-up email and a WhatsApp number verified
-// by OTP (SMS or WhatsApp); exhibitors give company, PIC, verified PIC WhatsApp, products, indoor/outdoor, optional custom size.
+// by OTP (SMS or WhatsApp); booth bookings recorded by staff carry
+// company, contact, products, indoor/outdoor (derived) and an optional custom size.
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {PrismaClient} from "@prisma/client";
-import {adminLogin, customerSignup, lastOtp, BASE} from "./lib.mjs";
+import {adminLogin, legacyCustomer, recordBooth, lastOtp, BASE} from "./lib.mjs";
 
 const ExcelJS = createRequire(import.meta.url)("exceljs");
 const db = new PrismaClient();
@@ -13,10 +14,10 @@ const S = {};
 const ok = (r, code, label) => assert.equal(r.status, code, label + " → " + r.status + " " + JSON.stringify(r.body).slice(0, 300));
 test.after(async () => { if (S.ev) await db.event.update({where: {id: S.ev.id}, data: {published: S.ev.published, visitorOpen: S.ev.visitorOpen}}); await db.$disconnect(); });
 
-test("visitor + conference require complete details and a verified WhatsApp number", async () => {
+test("legacy accounts: visitor + conference require complete details and a verified WhatsApp number", async () => {
   S.ev = await db.event.findUniqueOrThrow({where: {code: "IMDX-2027"}});
   await db.event.update({where: {id: S.ev.id}, data: {published: true, visitorOpen: true}});
-  const c = await customerSignup(`pd-${run}@test.local`, "Budi Santoso", undefined, {participant: false});
+  const c = await legacyCustomer(db, `pd-${run}@test.local`, "Budi Santoso");
   const r0 = await c.post("/api/customer/registrations", {kind: "VISITOR", consent: true}); ok(r0, 400, "incomplete");
   assert.match(r0.body.message, /salutation.*jobTitle.*organization.*whatsapp/);
   ok(await c.req("PATCH", "/api/customer/me", {salutation: "SIR", fullName: "Budi Santoso"}), 400, "salutation must be Bapak/Ibu");
@@ -34,7 +35,7 @@ test("visitor + conference require complete details and a verified WhatsApp numb
   S.cust = c;
 });
 
-test("exhibitor request: PIC, products, indoor/outdoor, custom size; location must match the booth", async () => {
+test("recorded booth booking: contact, products, custom size; indoor/outdoor derived from the booths", async () => {
   const OPS = await adminLogin("OPERATIONS");
   const p = await OPS.post("/api/admin/floorplans", {title: "PD plan " + run, canvasWidth: 1000, canvasHeight: 600}); ok(p, 201, "draft plan");
   const cat = await db.boothCategory.findFirstOrThrow({where: {eventId: S.ev.id}});
@@ -46,19 +47,16 @@ test("exhibitor request: PIC, products, indoor/outdoor, custom size; location mu
   try {
     const units = await db.boothUnit.findMany({where: {floorplanId: p.body.plan.id}});
     const indoor = units.find(u => u.code === "PD-IN1"), outdoor = units.find(u => u.code === "PD-OUT1");
-    const base = {floorplanId: p.body.plan.id, requestedAreaSqm: 9, company: "PT Pameran Contoh", picName: "Siti PIC", products: "Excavators and crushers", consent: true};
-    ok(await S.cust.post("/api/customer/booth-requests", {...base, preferredUnitIds: [indoor.id], location: "INDOOR", products: ""}), 400, "products required");
-    ok(await S.cust.post("/api/customer/booth-requests", {...base, preferredUnitIds: [indoor.id], location: "OUTDOOR"}), 400, "indoor booth with outdoor choice");
-    ok(await S.cust.post("/api/customer/booth-requests", {...base, preferredUnitIds: [], location: "INDOOR"}), 400, "booth or custom size required");
-    const a = await S.cust.post("/api/customer/booth-requests", {...base, preferredUnitIds: [outdoor.id], location: "OUTDOOR"}); ok(a, 201, "outdoor request");
-    // The customer page no longer asks indoor/outdoor: without a location it is derived from the chosen booths.
-    const n = await S.cust.post("/api/customer/booth-requests", {...base, preferredUnitIds: [outdoor.id], notes: "no location"}); ok(n, 201, "request without indoor/outdoor choice");
-    assert.equal((await db.boothRequest.findUnique({where: {id: n.body.id}})).companySnapshot.location, "OUTDOOR", "location derived from booth");
-    const b = await S.cust.post("/api/customer/booth-requests", {...base, preferredUnitIds: [], location: "INDOOR", customSize: "10 × 12 m", requestedAreaSqm: 120, notes: "custom"}); ok(b, 201, "custom size only");
+    const base = {floorplanId: p.body.plan.id, requestedAreaSqm: 9, company: "PT Pameran Contoh", picName: "Siti PIC", products: "Excavators and crushers"};
+    ok(await recordBooth(OPS, S.cust, {...base, preferredUnitIds: [indoor.id], products: ""}), 400, "products required");
+    ok(await recordBooth(OPS, S.cust, {...base, preferredUnitIds: []}), 400, "booth or custom size required");
+    const a = await recordBooth(OPS, S.cust, {...base, preferredUnitIds: [outdoor.id]}); ok(a, 201, "outdoor booking");
+    assert.equal((await db.boothRequest.findUnique({where: {id: a.body.id}})).companySnapshot.location, "OUTDOOR", "location derived from booth");
+    const both = await recordBooth(OPS, S.cust, {...base, preferredUnitIds: [indoor.id, outdoor.id]}); ok(both, 201, "indoor and outdoor");
+    assert.equal((await db.boothRequest.findUnique({where: {id: both.body.id}})).companySnapshot.location, "INDOOR_AND_OUTDOOR");
+    const b = await recordBooth(OPS, S.cust, {...base, preferredUnitIds: [], customSize: "10 × 12 m", requestedAreaSqm: 120, notes: "custom"}); ok(b, 201, "custom size only");
     const cs = (await db.boothRequest.findUniqueOrThrow({where: {id: b.body.id}})).companySnapshot;
-    assert.deepEqual([cs.name, cs.contactName, cs.products, cs.location, cs.customSize, !!cs.picWhatsapp], ["PT Pameran Contoh", "Siti PIC", "Excavators and crushers", "INDOOR", "10 × 12 m", true]);
-    const nophone = await customerSignup(`pd-nophone-${run}@test.local`, "No Phone", undefined, {participant: false});
-    ok(await nophone.post("/api/customer/booth-requests", {...base, preferredUnitIds: [indoor.id], location: "INDOOR"}), 400, "PIC WhatsApp must be verified");
+    assert.deepEqual([cs.name, cs.contactName, cs.products, cs.location, cs.customSize, !!cs.picWhatsapp], ["PT Pameran Contoh", "Siti PIC", "Excavators and crushers", null, "10 × 12 m", true]);
     // Reports carry the new columns.
     const SA = await adminLogin("SUPER_ADMIN"), cookie = [...SA.jar].map(([k, v]) => k + "=" + v).join("; ");
     const read = async q => { const r = await fetch(BASE + "/api/admin/reports/export?" + q, {headers: {cookie}}); assert.equal(r.status, 200, q); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(Buffer.from(await r.arrayBuffer())); return wb.worksheets[0]; };

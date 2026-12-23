@@ -12,7 +12,7 @@ const navigation = [
   ]},
   {label: "Exhibit", items: [
     {label: "Why Exhibit", href: "/exhibitors/"},
-    {label: "Booth Requests", href: "/floorplan"}
+    {label: "Floorplan & Booths", href: "/floorplan"}
   ]},
   {label: "Visit", items: [
     {label: "Visitor Information", href: "/visitors/"},
@@ -62,7 +62,7 @@ export default function MarketingNav() {
       <span className="imdx-ribbon-dot" aria-hidden="true" />
       PRE-GO-LIVE UAT
       <span className="imdx-ribbon-rule" aria-hidden="true" />
-      PAYMENTS REQUIRE ADMIN VERIFICATION
+      TEST ENVIRONMENT
     </div>
     <header className="imdx-site-header">
       <nav className="imdx-site-nav" aria-label="Main exhibition navigation">

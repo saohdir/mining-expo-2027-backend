@@ -4,7 +4,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {PrismaClient} from "@prisma/client";
-import {adminLogin, completeParticipant, customerSignup, Client, BASE} from "./lib.mjs";
+import {adminLogin, completeParticipant, legacyCustomer, customerSignup, Client, BASE} from "./lib.mjs";
 
 const db = new PrismaClient();
 const run = Date.now().toString(36);
@@ -44,7 +44,7 @@ test("FR-149 KPI presets with explicit basis; money KPIs only for finance-capabl
   assert.ok(!v.body.kpis.some(k => k.key === "verifiedReceiptsIdr"), "viewer sees no money");
   const f = await R.FINANCE.get("/api/admin/reports/kpi?period=all");
   assert.ok(f.body.kpis.some(k => k.key === "verifiedReceiptsIdr" && BigInt(k.value) > 0n));
-  const u = f.body.kpis.find(k => k.key === "uniqueRegistrants").value, total = ["visitorRegistrations", "conferenceBookings"].reduce((a, k) => a + f.body.kpis.find(x => x.key === k).value, 0);
+  const u = f.body.kpis.find(k => k.key === "uniqueRegistrants").value, total = ["visitorRegistrations", "conferenceBookings", "exhibitorRequests"].reduce((a, k) => a + f.body.kpis.find(x => x.key === k).value, 0);
   assert.ok(u <= total, "unique people never exceed registrations");
 });
 
@@ -73,7 +73,7 @@ test("FR-014/110 exhibitor directory: only approved names, booth numbers from ac
 });
 
 test("FR-078/079 attendance history and pass-ready email; FR-152 notification preference", async () => {
-  const c = await customerSignup(`att-${run}@test.local`, "Attendance Person", undefined, {participant: false});
+  const c = await legacyCustomer(db, `att-${run}@test.local`, "Attendance Person");
   ok(await c.patch("/api/customer/me", {fullName: "Attendance Person", notifyChannel: "WHATSAPP"}), 409, "WhatsApp needs verified phone");
   await completeParticipant(c, `att-${run}@test.local`, "Attendance Person");
   const reg = await c.post("/api/customer/registrations", {kind: "VISITOR", consent: true}); ok(reg, 201, "visitor");

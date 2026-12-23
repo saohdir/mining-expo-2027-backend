@@ -404,6 +404,7 @@ model Invoice {
   transfers ManualTransfer[]
   adjustments PaymentAdjustment[]
   deliveries InvoiceDelivery[]
+  gatewayPayments GatewayPayment[]
   cancelledAt DateTime?
   cancelReason String?
   revisionOfId String?
@@ -438,6 +439,27 @@ model ManualTransfer {
   approvalRequired Boolean @default(false)
   @@index([invoiceId,status])
   @@index([bankReference])
+}
+/// One Midtrans Snap payment attempt. The received money is a ManualTransfer row with source "MIDTRANS".
+/// status: PENDING | PAID | REVIEW (money received but needs Finance) | EXPIRED | FAILED | REFUNDED
+model GatewayPayment {
+  id String @id @default(uuid())
+  orderId String @unique
+  invoiceId String
+  invoice Invoice @relation(fields:[invoiceId],references:[id])
+  amountMinor BigInt
+  status String @default("PENDING")
+  redirectUrl String?
+  paymentType String?
+  transactionId String?
+  note String?
+  transferId String?
+  expiresAt DateTime
+  paidAt DateTime?
+  lastCheckedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([invoiceId,createdAt])
+  @@index([status,lastCheckedAt])
 }
 model PaymentAdjustment {
   id String @id @default(uuid())

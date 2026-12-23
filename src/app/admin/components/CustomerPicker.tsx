@@ -8,7 +8,8 @@ type Detail = {id: string; email: string | null; profile: {fullName: string; org
   enrollments: {id: string; type: string; status: string; conference: string | null}[]; requests: {id: string; status: string; requestedAreaSqm: string; assigned: string[]}[]};
 export type Kind = "enrollmentId" | "boothRequestId";
 
-export function CustomerPicker({accountId, bookingId, kind, onChange}: {accountId: string; bookingId: string; kind: Kind; onChange: (v: {accountId: string; bookingId: string; kind: Kind}) => void}) {
+/** accountOnly: just choose the customer (no booking), e.g. when recording a new booth booking. */
+export function CustomerPicker({accountId, bookingId, kind, onChange, accountOnly}: {accountOnly?: boolean; accountId: string; bookingId: string; kind: Kind; onChange: (v: {accountId: string; bookingId: string; kind: Kind}) => void}) {
   const uid = useId();
   const [q, setQ] = useState(""), [hits, setHits] = useState<Hit[]>([]), [open, setOpen] = useState(false), [active, setActive] = useState(0);
   const [detail, setDetail] = useState<Detail | null>(null), [err, setErr] = useState(""), [loading, setLoading] = useState(false);
@@ -48,13 +49,13 @@ export function CustomerPicker({accountId, bookingId, kind, onChange}: {accountI
         : hits.map((h, i) => <li key={h.id} id={uid + "-o" + i} role="option" aria-selected={i === active} onMouseDown={e => { e.preventDefault(); choose(h); }}>{h.profile?.fullName || h.email}<small>{[h.profile?.organization, h.email].filter(Boolean).join(" · ")}</small></li>)}</ul>}
     </div>}
     {err && <p className="cms-dl-error" role="alert">{err}</p>}
-    {detail && <label>Booking to invoice<select required value={bookingId ? kind + ":" + bookingId : ""} onChange={e => { const [k, id] = e.target.value.split(":"); onChange({accountId: detail.id, bookingId: id || "", kind: (k as Kind) || kind}); }}>
+    {detail && !accountOnly && <label>Booking to invoice<select required value={bookingId ? kind + ":" + bookingId : ""} onChange={e => { const [k, id] = e.target.value.split(":"); onChange({accountId: detail.id, bookingId: id || "", kind: (k as Kind) || kind}); }}>
       <option value="">{bookings.length ? "Choose a conference booking or booth request" : "This customer has no conference booking or booth request"}</option>
       {bookings.map(b => <option key={b.id} value={b.kind + ":" + b.id}>{b.label}</option>)}</select></label>}
-    <details className="cms-picker-manual"><summary>Enter IDs manually</summary>
+    {!accountOnly && <details className="cms-picker-manual"><summary>Enter IDs manually</summary>
       <label>Customer account ID<input value={accountId} onChange={e => onChange({accountId: e.target.value.trim(), bookingId, kind})}/></label>
       <label>{kind === "enrollmentId" ? "Conference enrollment ID" : "Booth request ID"}<input value={bookingId} onChange={e => onChange({accountId, bookingId: e.target.value.trim(), kind})}/></label>
       <label>Booking type<select value={kind} onChange={e => onChange({accountId, bookingId, kind: e.target.value as Kind})}><option value="enrollmentId">Conference</option><option value="boothRequestId">Booth</option></select></label>
-    </details>
+    </details>}
   </div>;
 }

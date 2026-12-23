@@ -8,7 +8,7 @@ import {createCustomerSession} from "@/lib/auth";
 import {assertSameOrigin, hashCustomerPassword, loginEnabled, passwordProblems} from "@/lib/customer-auth";
 
 const schema = z.object({token: z.string().min(20).max(200), password: z.string().min(1).max(200), confirmPassword: z.string().min(1).max(200)}).strict();
-/** CR-AUTH-01 Step 3 / reset / legacy setup: consume a single-use token and store an scrypt hash.
+/** Registration step 4 / reset / legacy setup: consume a single-use token and store an scrypt hash.
  * REGISTER activates the account and signs in; RESET/SETUP revoke all sessions and ask the user to sign in. */
 export async function POST(req: NextRequest) {
   try {
@@ -16,12 +16,12 @@ export async function POST(req: NextRequest) {
     const x = schema.parse(await req.json());
     const bad = new HttpError(400, "TOKEN_INVALID", "This link or step has expired or was already used. Start again.");
     const row = await db.authToken.findUnique({where: {tokenHash: hashToken(x.token)}});
-    if (!row || row.usedAt || row.expiresAt < new Date()) throw bad;
+    if (!row || row.usedAt || row.expiresAt < new Date() || !["REGISTER", "RESET", "SETUP"].includes(row.purpose)) throw bad;
     if (row.purpose === "REGISTER" && !policies.registration()) throw new HttpError(503, "NOT_ENABLED", "Registration is closed.");
     if (row.purpose !== "REGISTER" && !loginEnabled()) throw new HttpError(503, "NOT_ENABLED", "Sign-in is temporarily unavailable.");
     const acc = await db.customerAccount.findUnique({where: {id: row.accountId}});
     if (!acc || ["SUSPENDED", "CLOSED"].includes(acc.status)) throw bad;
-    if (row.purpose === "REGISTER" && !acc.verifiedEmailAt) throw bad;
+    if (row.purpose === "REGISTER" && (!acc.verifiedEmailAt || !acc.phone || !acc.verifiedPhoneAt)) throw bad;
     if (x.password !== x.confirmPassword) throw new HttpError(400, "PASSWORD_MISMATCH", "Passwords do not match.");
     const problems = passwordProblems(x.password, acc.email);
     if (problems.length) throw new HttpError(400, "WEAK_PASSWORD", "Password requirements: " + problems.join("; ") + ".");

@@ -34,6 +34,13 @@ export async function recomputeInvoice(tx: Tx, invoiceId: string) {
   return {invoice: {...inv, status: next}, totals: t};
 }
 
+/** Next official invoice number (IMDX/2027/000001). */
+export async function nextInvoiceNumber(tx: Tx) {
+  const year = new Date().getFullYear(), key = "IMDX-" + year;
+  const counter = await tx.invoiceSequence.upsert({where: {key}, create: {key, nextNumber: 2}, update: {nextNumber: {increment: 1}}});
+  return "IMDX/" + year + "/" + String(counter.nextNumber - 1).padStart(6, "0");
+}
+
 /** AT-068: one bank reference may be VERIFIED once across every invoice. */
 export async function assertReferenceUnused(tx: Tx, refHash: string, exceptTransferId?: string) {
   const used = await tx.manualTransfer.findFirst({where: {bankReference: refHash, status: "VERIFIED", ...(exceptTransferId ? {id: {not: exceptTransferId}} : {})}, select: {id: true, invoiceId: true}});

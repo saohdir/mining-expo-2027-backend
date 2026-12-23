@@ -47,7 +47,7 @@ export default function PaymentManagement(){
  };
  return <main className="portal-shell portal-payments">
  <nav className="portal-top"><a className="brandmark brandmark-image" href="/"><img src="/assets/imd-logo-orange.webp" alt="IMDX Indonesia Mining and Downstream Industries Exhibition 2027"/></a><span>IMDX 2027 / ORGANIZER CMS</span><a href="/admin">Back to dashboard ↗</a></nav>
- <header className="portal-heading cms-editorial-heading"><p className="eyebrow">04 / FINANCE OPERATIONS</p><h1>Payments <em>& reconciliation.</em></h1><p>Manual bank transfer only. Manage invoice status after checking payment outside the website; no payment gateway or automatic checkout.</p></header>
+ <header className="portal-heading cms-editorial-heading"><p className="eyebrow">04 / FINANCE OPERATIONS</p><h1>Payments <em>& reconciliation.</em></h1><p>Online conference payments (Midtrans) are recorded automatically. For bank transfers, update the invoice after checking the money in the bank account.</p></header>
  {message&&<div className="notice" role="status">{message}</div>}
  {loading?<section className="cms-panel">Loading invoices…</section>:!me?<section className="cms-panel"><p>Sign in to the CMS first.</p><a className="button-link" href="/admin">CMS sign in</a></section>:
  <>
