@@ -3,7 +3,7 @@ import {useState} from "react";
 import {useConfirm} from "../components/Confirm";
 
 export type BoothDocument = {id: string; kind: string; title: string; fileName: string; sizeBytes: number; createdAt: string};
-const KIND: Record<string, string> = {CONTRACT: "Contract", INVOICE: "Invoice", OTHER: "Other document"};
+const KIND: Record<string, string> = {CONTRACT: "Contract (cooperation or purchase)", INVOICE: "Invoice", OTHER: "Other document"};
 const size = (b: number) => b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
 
 /** Contract and invoice files of one booking, prepared outside the system. The customer downloads them from the account page. */

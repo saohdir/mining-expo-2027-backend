@@ -25,6 +25,7 @@ test("PIC contact lifecycle", async () => {
   ok(await SALES.put("/api/admin/booth-contact", {contact, reason}), 200, "saved");
   assert.deepEqual(await pub(), {access: "OK", available: true, name: "E2E PIC", whatsapp: "+6281234567890", whatsappUrl: "https://wa.me/6281234567890", wechatId: "e2e_pic-01"});
   assert.deepEqual(await get(anon), {access: "LOGIN", available: true, ...none}, "visitors never receive the contact");
+  const open = (await anon.get("/api/public/booth-contact?for=message")).body; assert.equal(open.access, "OK"); assert.equal(open.wechatId, "e2e_pic-01"); // Contact page: no sign-in
   assert.deepEqual(await get(legacy), {access: "DETAILS", available: true, ...none}, "company and WhatsApp number come first");
   assert.deepEqual(await get(SALES), {access: "LOGIN", available: true, ...none}, "a staff session is not a customer");
   ok(await SALES.put("/api/admin/booth-contact", {contact: {name: "", whatsapp: "", wechatId: "only_wechat"}, reason}), 200, "WeChat only");

@@ -180,3 +180,4 @@
 .account-app button.link:focus-visible{outline:3px solid #F5A97F;outline-offset:2px}
 .account-app .prep-label{font-size:15px}
 @media (max-width:900px){.account-app button.portal-signout-mobile{display:block;width:100%;height:auto;padding:12px}}
+.account-app .pass-ready{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}

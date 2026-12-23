@@ -40,7 +40,7 @@ Frontend is static HTML (`mining-expo-2027-demo`), English only, no CMS binding.
 | FR-007 | P0 | VERIFIED | exhibitor page → published floorplan + account request; no unapproved prices | — | — | — |
 | FR-008 | P0 | VERIFIED | venue page names JIEXPO Kemayoran and links to Google Maps (checked in the-venue/index.html) | travel guidance text (D-12) | — | — |
 | FR-009 | P0 | PARTIAL | CMS downloads (label, type, size, updated) rendered on /exhibitors (E2E + BR) | approved files | D-12 | P0 (content) |
-| FR-010 | P0 | VERIFIED | contact form → lead inbox + notification (BR + E2E) | contact details content | — | — |
+| FR-010 | P0 | VERIFIED | changed 23 Dec 2026 (owner): "Send us a message" opens the PIC on WhatsApp / WeChat; form and lead inbox removed (E2E) | contact details content | — | — |
 | FR-011 | P0 | VERIFIED (/zh URLs, hreflang, sitemap) | titles/descriptions per page **and per locale** via Pages & layout SEO, canonical, OpenGraph, JSON-LD (event + conferences), sitemap/robots | separate /id URLs + hreflang need approved ID copy; canonical domain at go-live (D-14) | D-12 | P0 (content) |
 | FR-012 | P0 | PARTIAL | consent checkboxes required; privacy notice + registration/payment terms **v1.0 drafted (EN + 中文)** incl. UU PDP rights, retention, refunds; linked in every footer (noindex) | legal counsel review before public launch | D-12 | BLOCKED |
 | FR-013 | P1 | VERIFIED | NEWS content (draft/published, date) rendered with pagination on /news (BR) | — | — | — |
@@ -49,12 +49,12 @@ Frontend is static HTML (`mining-expo-2027-demo`), English only, no CMS binding.
 | FR-016 | P1 | VERIFIED | GALLERY content with rights/alt gate rendered on /highlights (BR) | approved photos (D-12) | — | — |
 | FR-017 | P1 | PARTIAL | partner/sponsor lead CTA preselects enquiry topic (BR) | package contents/prices (D-02) | — | — |
 | FR-018 | P1 | VERIFIED (moved) | dated programmes on `/conferences`; the "Confirmed schedule" section on /programme/ was removed by owner change request CR-PROGRAMME (Nov 2026) | — | — | — |
-| FR-024 | P0 | VERIFIED | leadType CONTACT/PARTNER/SPONSOR/EXHIBITOR (E2E) | — | — | — |
-| FR-027 | P0 | VERIFIED | honeypot + per-IP limits on OTP and leads → 429; duplicate submissions deduped (E2E) | optional CAPTCHA | — | — |
-| FR-030 | P1 | VERIFIED | UTM source/medium/campaign stored on leads (E2E) | — | — | — |
+| FR-024 | P0 | VERIFIED | removed with the contact form, 23 Dec 2026 (owner) | — | — | — |
+| FR-027 | P0 | VERIFIED | honeypot + per-IP limits on OTP → 429 (E2E) | optional CAPTCHA | — | — |
+| FR-030 | P1 | VERIFIED | removed with the contact form, 23 Dec 2026 (owner) | — | — | — |
 | FR-034 | P0 | VERIFIED | event settings + content blocks + **Pages & layout builder** for every public page (order/hide sections, add blocks, SEO, draft/preview/publish/rollback) (E2E + BR) | — | — | — |
 | FR-035 | P0 | VERIFIED | conferences + partners/scopes/downloads CRUD with draft/published (E2E) | — | — | — |
-| FR-036 | P0 | VERIFIED | `/admin/leads` NEW/CONTACTED/QUALIFIED/CLOSED transitions + audit (E2E) | — | — | — |
+| FR-036 | P0 | VERIFIED | inbox removed, 23 Dec 2026 (owner); earlier records stay in the database | — | — | — |
 | FR-037 | P0 | VERIFIED | `/api/admin/assets` image upload: magic/MIME check, WebP re-encode, alt + rights required, audited (E2E) | — | — | — |
 | FR-038 | P0 | VERIFIED | drafts only via authenticated CMS API (preview); public API published only (E2E) | — | — | — |
 | FR-039 | P1 | VERIFIED | news, exhibitor directory, gallery via content CMS | — | — | — |
@@ -186,7 +186,7 @@ Frontend is static HTML (`mining-expo-2027-demo`), English only, no CMS binding.
 | FR-076 | P0 | VERIFIED | passes API: QR + short code XXXXX-XXXXX (HMAC, hashed); account Download QR + print CSS; E2E scan by short code | browser print visual check | — | — |
 | FR-077 | P0 | VERIFIED | invoice cancel revokes registration passes; reversal of full payment suspends conference access + revokes passes (E2E) | booth allocations flagged to Operations for explicit release | — | — |
 | FR-078 | P1 | VERIFIED | `/api/customer/attendance` own history in WIB, no staff/gate data (E2E) | — | — | — |
-| FR-079 | P1 | VERIFIED | PASS_READY email links to sign-in, never contains the QR token (E2E outbox) | — | — | — |
+| FR-079 | P1 | VERIFIED | changed 23 Dec 2026 (owner): passes are never e-mailed; they appear in My pass at once (E2E) | — | — | — |
 | FR-080 | P0 | VERIFIED | `/admin/check-in/scanner` alias; E2E anon scan 401 | real device camera test (UAT) | — | — |
 | FR-081 | P0 | VERIFIED | Gate + StaffGateAssignment; scan enforces gate/zone/assignment; E2E AT-076 (403, no admission, audited) | — | — | — |
 | FR-082 | P0 | VERIFIED | E2E NOT_YET_VALID/INVALID/ALREADY | — | — | — |

@@ -13,7 +13,7 @@ async function call(kind: Kind, body?: {contact: Contact; reason?: string}) {
   return j as {contact: Contact; preview: Preview};
 }
 const TEXT: Record<Kind, {title: string; intro: string; empty: string; live: string}> = {
-  booth: {title: "Booth PIC", intro: "Customers who want a booth are sent to this person by WhatsApp or WeChat.", empty: "Without WhatsApp and WeChat, visitors are sent to the contact form instead.", live: "Visitors see the new contact immediately on the floorplan and in their account."},
+  booth: {title: "Booth PIC", intro: "Customers who want a booth are sent to this person by WhatsApp or WeChat. “Send us a message” on the Contact page shows the same contact to everyone, without signing in.", empty: "Without WhatsApp and WeChat, visitors are sent to the details on the Contact page instead.", live: "Visitors see the new contact immediately on the floorplan and in their account."},
   conference: {title: "Conference payment contact", intro: "Customers who choose bank transfer for a paid conference are sent to this contact. Leave it empty to use the booth PIC.", empty: "Without WhatsApp and WeChat, customers are sent to the booth PIC.", live: "Customers see the new contact immediately on their conference card."}
 };
 function ContactForm({kind, role, version, onSaved}: {kind: Kind; role: string; version: number; onSaved: () => void}) {

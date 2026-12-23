@@ -23,7 +23,6 @@ export async function POST(req: NextRequest, {params}: {params: Promise<{id: str
         encryptedToken: sealToken(token), expiresAt: old.expiresAt, entitlement: old.entitlement}});
       await tx.eventPass.update({where: {id}, data: {status: "REVOKED", revokedAt: old.revokedAt ?? new Date(), revokeReason: old.revokeReason ?? "REISSUED: " + x.reason, replacedById: next.id}});
       await tx.auditLog.create({data: {adminId: actor.id, action: "PASS_REISSUED", resourceType: "EventPass", resourceId: id, afterState: {newPassId: next.id, reason: x.reason}}});
-      await tx.notificationOutbox.create({data: {topic: "PASS_REISSUED", dedupeKey: "pass-reissued:" + next.id, payload: {passId: next.id}}});
       return next;
     }, {isolationLevel: "Serializable"});
     return NextResponse.json({id: created.id, status: "ACTIVE", replaces: id}, {status: 201, headers: {"Cache-Control": "private,no-store"}});

@@ -75,6 +75,11 @@ test("public map and account show the PIC contact, not a booth request form", {s
       await box.getByRole("link", {name: "Sign in"}).click();
       await v.getByLabel("Email address").fill(`cmap-${run}@example.test`); await v.getByLabel("Password", {exact: true}).fill(TEST_PASSWORD); await v.getByRole("button", {name: "Sign in"}).click();
       await v.waitForURL(u => u.pathname === "/exhibitors/"); await box.getByRole("link", {name: /Chat on WhatsApp/}).waitFor();
+      // Contact page: "Send us a message" shows the PIC to everyone, without signing in.
+      const c = await (await browser.newContext({viewport: {width: 390, height: 844}})).newPage(); await c.goto(process.env.E2E_SITE_URL + "/contact/");
+      const msg = c.locator("#contact-message"); await msg.getByRole("heading", {name: "Send us a message"}).waitFor();
+      const wa = await msg.getByRole("link", {name: /Chat on WhatsApp/}).getAttribute("href"); assert.match(decodeURIComponent(wa), /^https:\/\/wa\.me\/6281200000000\?text=Hello, I have a question/); await msg.getByRole("button", {name: /Copy WeChat ID/}).waitFor();
+      assert.equal(await c.locator("form").count(), 0, "no message form"); assert.ok(await c.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "no horizontal scroll");
     }
 
     // Account: contact and recorded bookings only, no way to send a booth request.

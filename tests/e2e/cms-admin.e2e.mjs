@@ -1,5 +1,5 @@
 // PRD v1.4 Slice H/I/A: staff & roles (FR-147), customers + corrections + duplicates + notes (FR-120/148/153),
-// settings status, exports with date basis & role scope (FR-031/067/121/122, AT-070/071/072), leads (FR-024/027/030/036), content (FR-005/009/035/038).
+// settings status, exports with date basis & role scope (FR-031/067/121/122, AT-070/071/072), content (FR-005/009/035/038).
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
@@ -95,25 +95,9 @@ test("AT-070/071/072 exports: date basis inclusive WIB, role-scoped datasets, fo
   assert.ok(await db.exportJob.count({where: {reportType: "REGISTRATIONS"}}) >= 1 && await db.auditLog.count({where: {action: "REPORT_EXPORTED"}}) >= 3, "export jobs + audit");
 });
 
-test("FR-024/027/030/036 leads: consent + validation, UTM captured, duplicate & honeypot handled, inbox workflow, rate limit", async () => {
-  const pub = new Client("visitor");
-  const bad = await pub.post("/api/public/leads", {name: "A", email: "nope", message: "short"});
-  ok(bad, 400, "invalid"); assert.ok(bad.body.issues.some(i => i.field === "email") && bad.body.issues.some(i => i.field === "consent"), "per-field errors");
-  const body = {leadType: "PARTNER", name: "Partner Person", email: `lead-${run}@test.local`, company: "PT Mitra", message: "We would like to sponsor the conference.", consent: true, utmSource: "linkedin", utmCampaign: "launch"};
-  const l = await pub.post("/api/public/leads", body); ok(l, 201, "lead"); assert.match(l.body.reference, /^IMDX-L-/);
-  const again = await pub.post("/api/public/leads", body); ok(again, 200, "duplicate"); assert.equal(again.body.duplicate, true);
-  ok(await pub.post("/api/public/leads", {...body, message: "Another distinct message here", website: "http://spam"}), 201, "honeypot silently accepted");
-  assert.equal(await db.lead.count({where: {email: `lead-${run}@test.local`}}), 1, "honeypot not stored");
-  const row = await db.lead.findFirst({where: {email: `lead-${run}@test.local`}, orderBy: {createdAt: "asc"}});
-  assert.equal(row.utmSource, "linkedin"); assert.ok(row.consentAt);
-  for (const n of ["second", "third", "fourth"]) ok(await pub.post("/api/public/leads", {...body, message: "Stored lead number " + n + " for the limit"}), 201, n);
-  ok(await pub.post("/api/public/leads", {...body, message: "Fifth stored lead beyond the limit"}), 429, "rate limited at 4 per IP per hour (test setting)");
-  ok(await R.CONTENT_EDITOR.get("/api/admin/leads"), 403, "editor inbox");
-  const inbox = await R.SALES.get("/api/admin/leads?status=NEW"); ok(inbox, 200, "inbox"); assert.ok(inbox.body.leads.some(x => x.id === row.id));
-  ok(await R.SALES.patch("/api/admin/leads/" + row.id, {status: "NEW", reason: "noop"}), 409, "bad transition");
-  ok(await R.SALES.patch("/api/admin/leads/" + row.id, {status: "CONTACTED", reason: "Called partner"}), 200, "contacted");
-  ok(await R.OPERATIONS.patch("/api/admin/leads/" + row.id, {status: "QUALIFIED", reason: "ops attempt"}), 403, "ops cannot change");
-  assert.equal(await db.auditLog.count({where: {resourceId: row.id, action: "LEAD_STATUS_CHANGED"}}), 1);
+test("the website message form and its inbox are gone; messages go to the PIC", async () => {
+  ok(await new Client("visitor").post("/api/public/leads", {name: "Visitor", email: "v@test.local", message: "Hello there", consent: true}), 404, "form endpoint");
+  ok(await R.SUPER_ADMIN.get("/api/admin/leads"), 404, "inbox endpoint"); assert.equal((await fetch(BASE + "/admin/leads")).status, 404, "inbox page");
 });
 
 test("FR-005/009/035/038 content: drafts private, rights required to publish media, locale fallback", async () => {

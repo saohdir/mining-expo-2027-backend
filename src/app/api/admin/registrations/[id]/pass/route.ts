@@ -5,7 +5,6 @@ import {staffPassBlock, staffPassState, staffSnapshot} from "@/lib/booth-staff";
 import {conferencePassSelect, conferencePassState} from "@/lib/conference-pass";
 import {db} from "@/lib/db";
 import {failure, HttpError} from "@/lib/errors";
-import {maskDestination} from "@/lib/finance-ledger";
 import {isWriteConflict} from "@/lib/finance-tx";
 import {issueStaffPass} from "@/lib/invitations";
 import {issueConferencePasses} from "@/lib/passes";
@@ -13,11 +12,8 @@ import {passViews, passViewSelect} from "@/lib/pass-view";
 
 type Params = {params: Promise<{id: string}>};
 const noStore = {headers: {"Cache-Control": "private,no-store"}};
-const HANDLE = ["SUPER_ADMIN", "OPERATIONS"] as const, SEND = [...HANDLE, "FINANCE"] as const;
-const schema = z.object({action: z.enum(["SHOW", "SEND", "ISSUE"])}).strict();
-
-// The e-mail job of each kind of pass; the worker checks again that the registration is still confirmed.
-const MAIL = {CONFERENCE: {topic: "CONFERENCE_PASS_READY", key: "conference-pass:"}, BOOTH_STAFF: {topic: "PASS_READY", key: "pass-ready:"}} as const;
+const HANDLE = ["SUPER_ADMIN", "OPERATIONS"] as const;
+const schema = z.object({action: z.enum(["SHOW", "ISSUE"])}).strict();
 
 /** A conference seat, or a booth staff member whose pass depends on the booth payment. */
 async function seat(client: Pick<typeof db, "enrollment" | "boothRequest" | "eventPass">, id: string) {
@@ -46,21 +42,20 @@ export async function GET(_req: NextRequest, {params}: Params) {
   try {
     const actor = await admin(["SUPER_ADMIN", "OPERATIONS", "FINANCE", "SALES"]);
     const {id} = await params, {e, state, kind, booth, expo} = await seat(db, id);
-    const mail = await db.notificationOutbox.findFirst({where: {topic: MAIL[kind].topic, dedupeKey: {startsWith: MAIL[kind].key + id}}, orderBy: {createdAt: "desc"}, select: {state: true, createdAt: true}});
     const own = booth ? e.passes : e.passes.filter(p => p.entitlement !== "EXPO_ENTRY"), active = expo ?? own.find(p => p.status === "ACTIVE"), last = own[0];
-    return NextResponse.json({id, kind, state, status: e.status, conference: booth ? (booth.companySnapshot as {name?: string} | null)?.name ?? null : e.conference?.title ?? null, boothRequestId: booth?.id ?? null, customerName: e.account.profile?.fullName || e.account.email, email: e.account.email ? maskDestination(e.account.email) : null,
+    return NextResponse.json({id, kind, state, status: e.status, conference: booth ? (booth.companySnapshot as {name?: string} | null)?.name ?? null : e.conference?.title ?? null, boothRequestId: booth?.id ?? null, customerName: e.account.profile?.fullName || e.account.email,
       free: e.conference?.feeMinor === 0n, invoice: e.invoices.find(i => i.status === "PAID")?.number ?? e.invoices.find(i => !["VOID", "CANCELLED"].includes(i.status))?.number ?? null,
       issuedAt: state === "ISSUED" ? active?.issuedAt ?? null : null, revokeReason: !active && last?.status === "REVOKED" ? last.revokeReason : null,
-      lastEmail: mail && {at: mail.createdAt, state: mail.state},
-      can: {handle: (HANDLE as readonly string[]).includes(actor.role), send: (SEND as readonly string[]).includes(actor.role)}}, noStore);
+      can: {handle: (HANDLE as readonly string[]).includes(actor.role)}}, noStore);
   } catch (e) { return failure(e); }
 }
 
-/** SHOW the QR to hand it over, SEND the "pass ready" e-mail, or ISSUE a pass that is missing. Only once the payment is verified. */
+/** SHOW the QR to staff, or ISSUE a pass that is missing. Only once the payment is verified. The customer sees every issued pass in My pass
+ * right away; passes are not sent by e-mail. */
 export async function POST(req: NextRequest, {params}: Params) {
   try {
     const {action} = schema.parse(await req.json());
-    const actor = await admin(action === "SEND" ? [...SEND] : [...HANDLE]);
+    const actor = await admin([...HANDLE]);
     const {id} = await params;
     const audit = (name: string, afterState = {}) => ({data: {adminId: actor.id, action: name, resourceType: "Enrollment", resourceId: id, afterState}});
     if (action === "SHOW") {
@@ -72,15 +67,6 @@ export async function POST(req: NextRequest, {params}: Params) {
     }
     const run = () => db.$transaction(async tx => {
       const {e, state, kind} = await seat(tx, id);
-      if (action === "SEND") {
-        assertIssued(state);
-        if (!e.account.email) throw new HttpError(409, "NO_EMAIL", "This customer has no e-mail address. Show the QR and hand it over instead.");
-        if (await tx.notificationOutbox.count({where: {topic: MAIL[kind].topic, dedupeKey: {startsWith: MAIL[kind].key + id}, createdAt: {gt: new Date(Date.now() - 60000)}}}))
-          throw new HttpError(409, "JUST_SENT", "An e-mail about this pass was sent less than a minute ago.");
-        await tx.notificationOutbox.create({data: {topic: MAIL[kind].topic, dedupeKey: `${MAIL[kind].key}${id}:${Date.now()}`, payload: {enrollmentId: id}}});
-        await tx.auditLog.create(audit("PASS_EMAIL_SENT"));
-        return "SENT";
-      }
       assertPaid(state);
       if (state === "ISSUED") throw new HttpError(409, "PASS_EXISTS", "This registration already has an active pass.");
       let issued;
@@ -92,7 +78,7 @@ export async function POST(req: NextRequest, {params}: Params) {
       await tx.auditLog.create(audit("PASS_ISSUED_BY_STAFF", {previousStatus: e.status, issued}));
       return "ISSUED";
     }, {isolationLevel: "Serializable"});
-    try { return NextResponse.json({id, result: await run()}, {status: action === "ISSUE" ? 201 : 200, ...noStore}); }
+    try { return NextResponse.json({id, result: await run()}, {status: 201, ...noStore}); }
     catch (e) { if (isWriteConflict(e)) throw new HttpError(409, "BUSY", "Someone else is updating this pass. Reload and try again."); throw e; }
   } catch (e) { return failure(e); }
 }

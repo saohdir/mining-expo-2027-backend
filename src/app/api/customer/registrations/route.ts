@@ -125,7 +125,6 @@ export async function POST(req: NextRequest) {
             }
           });
         }
-        if (approvedVisitor) await tx.notificationOutbox.create({data: {topic: "PASS_READY", dedupeKey: "pass-ready:" + enrollment.id, payload: {enrollmentId: enrollment.id}}});
         await enqueueCrm(tx, "ENROLLMENT", enrollment.id, "created");
         await tx.notification.create({
           data: {

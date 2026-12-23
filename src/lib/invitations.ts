@@ -92,7 +92,6 @@ export async function acceptInvitation(token: string, account: {id: string; emai
           const e = await tx.enrollment.create({data: {accountId: account.id, eventId: booth.eventId, type: "VISITOR", status: "CONFIRMED", confirmedAt: new Date(), consentAt: new Date(),
             profileSnapshot: {...snapshot, role: "EXHIBITOR_STAFF", boothRequestId: booth.id, invitationId: inv.id}}});
           await issueExpoPass(tx, account.id, e.id, booth.eventId, booth.event.endsAt);
-          await tx.notificationOutbox.create({data: {topic: "PASS_READY", dedupeKey: "pass-ready:" + e.id, payload: {enrollmentId: e.id}}});
           enrollmentId = e.id;
         } else if (inv.kind === "PREREGISTERED_VISITOR") {
           const event = await tx.event.findUniqueOrThrow({where: {id: inv.eventId!}});
@@ -100,10 +99,7 @@ export async function acceptInvitation(token: string, account: {id: string; emai
           const existing = await tx.enrollment.findFirst({where: {accountId: account.id, eventId: event.id, type: "VISITOR", status: {notIn: ["CANCELLED", "REJECTED"]}}});
           const e = existing ?? await tx.enrollment.create({data: {accountId: account.id, eventId: event.id, type: "VISITOR", status: "CONFIRMED", confirmedAt: new Date(), consentAt: new Date(),
             profileSnapshot: {...snapshot, role: "PREREGISTERED_VISITOR", invitationId: inv.id}}});
-          if (!existing) {
-            await issueExpoPass(tx, account.id, e.id, event.id, event.endsAt);
-            await tx.notificationOutbox.create({data: {topic: "PASS_READY", dedupeKey: "pass-ready:" + e.id, payload: {enrollmentId: e.id}}});
-          }
+          if (!existing) await issueExpoPass(tx, account.id, e.id, event.id, event.endsAt);
           enrollmentId = e.id;
         } else {
           const conf = await tx.conference.findUniqueOrThrow({where: {id: inv.conferenceId!}});
@@ -167,20 +163,18 @@ export async function pauseBoothStaff(tx: Tx, boothRequestId: string, reason: st
   for (const e of active) await withdrawEnrollment(tx, e.id, reason, true);
   return active.length;
 }
-/** The booking is paid (again): paused staff get a new pass and an e-mail. Returns how many came back. */
+/** The booking is paid (again): paused staff get a new pass on their account page. Returns how many came back. */
 export async function resumeBoothStaff(tx: Tx, boothRequestId: string) {
   const paused = (await acceptedStaff(tx, boothRequestId)).filter(e => e.status === "CANCELLED" && staffSnapshot(e.profileSnapshot).pausedForPayment);
   for (const e of paused) await issueStaffPass(tx, e.id);
   return paused.length;
 }
-/** Confirms a booth staff registration and gives it a pass, with the "pass ready" e-mail. */
+/** Confirms a booth staff registration and gives it a pass. */
 export async function issueStaffPass(tx: Tx, enrollmentId: string) {
   const e = await tx.enrollment.findUniqueOrThrow({where: {id: enrollmentId}, include: {event: true}}), snapshot = {...e.profileSnapshot as Prisma.JsonObject};
   delete snapshot.pausedForPayment;
   await tx.enrollment.update({where: {id: e.id}, data: {status: "CONFIRMED", confirmedAt: new Date(), profileSnapshot: snapshot}});
-  const issued = await issueExpoPass(tx, e.accountId, e.id, e.eventId, e.event.endsAt);
-  await tx.notificationOutbox.create({data: {topic: "PASS_READY", dedupeKey: `pass-ready:${e.id}:${Date.now()}`, payload: {enrollmentId: e.id}}});
-  return issued;
+  return issueExpoPass(tx, e.accountId, e.id, e.eventId, e.event.endsAt);
 }
 
 type StaffBooth = {id: string; accountId: string; status: string; paidAt: Date | null; companySnapshot: Prisma.JsonValue};

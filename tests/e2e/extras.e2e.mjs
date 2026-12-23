@@ -1,6 +1,6 @@
 // Technical completion: background exports (NFR-26/FR-122), KPI presets (FR-149), SVG upload (FR-091),
 // exhibitor directory + boothNo (FR-014/110), attendance history (FR-078), waitlist (FR-155),
-// notification preference (FR-152), pass-ready email (FR-079). Runs after business-flow/floorplan suites.
+// notification preference (FR-152), no pass e-mail (FR-079). Runs after business-flow/floorplan suites.
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {PrismaClient} from "@prisma/client";
@@ -72,12 +72,12 @@ test("FR-014/110 exhibitor directory: only approved names, booth numbers from ac
   assert.equal((await new Client("anon").get("/api/public/exhibitors?q=" + a.boothUnit.code)).body.exhibitors[0].name, "PT Directory " + run, "search by booth number");
 });
 
-test("FR-078/079 attendance history and pass-ready email; FR-152 notification preference", async () => {
+test("FR-078/079 attendance history and pass on the account page, without e-mail; FR-152 notification preference", async () => {
   const c = await legacyCustomer(db, `att-${run}@test.local`, "Attendance Person");
   ok(await c.patch("/api/customer/me", {fullName: "Attendance Person", notifyChannel: "WHATSAPP"}), 409, "WhatsApp needs verified phone");
   await completeParticipant(c, `att-${run}@test.local`, "Attendance Person");
   const reg = await c.post("/api/customer/registrations", {kind: "VISITOR", consent: true}); ok(reg, 201, "visitor");
-  assert.equal(await db.notificationOutbox.count({where: {topic: "PASS_READY", dedupeKey: "pass-ready:" + reg.body.id}}), 1, "pass-ready email queued");
+  assert.equal(await db.notificationOutbox.count({where: {topic: {contains: "PASS"}, dedupeKey: {contains: reg.body.id}}}), 0, "no e-mail"); assert.equal((await c.get("/api/customer/passes")).body.passes.length, 1, "the pass is on the page at once");
   ok(await c.patch("/api/customer/me", {fullName: "Attendance Person", notifyChannel: "EMAIL"}), 200, "email preference");
   assert.deepEqual((await c.get("/api/customer/attendance")).body.attendance, [], "no attendance yet");
   S.ev = await db.event.findUniqueOrThrow({where: {code: "IMDX-2027"}});

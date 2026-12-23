@@ -61,16 +61,12 @@ async function processJob(topic:string,p:Payload,dedupeKey=""){
  if(topic==="ONLINE_PAYMENT_RECEIVED")return deliver(inv.account.email,"IMDX — online payment received","We received your online payment for invoice "+inv.number+". Sign in to see your booking, receipt and pass: "+portal+"/account");
  return deliver(inv.account.email,"IMDX — invoice ready","Your IMDX 2027 invoice "+inv.number+" is ready in the secure customer portal. Sign in: "+portal+"/account\nNever transfer based on an unverified message alone.");
  }
- if(["PASS_REVOKED","PASS_REISSUED"].includes(topic)){const id=(p as Payload&{passId?:string}).passId;if(!id)throw Error("Missing pass id");const pass=await db.eventPass.findUnique({where:{id},include:{account:true}});if(!pass||!pass.account.email)throw Error("Pass/customer email unavailable");
-  return deliver(pass.account.email,topic==="PASS_REVOKED"?"IMDX — event pass revoked":"IMDX — new event pass issued",(topic==="PASS_REVOKED"?"Your IMDX 2027 event pass was revoked by the organizer. Previously saved QR codes no longer work.":"A replacement IMDX 2027 event pass is ready. Earlier QR codes no longer work.")+" Sign in to view details: "+portal+"/account");}
+ // A QR pass appears on the customer's page as soon as it is issued; it is not announced by e-mail. Jobs left from before are dropped.
+ if(["PASS_READY","CONFERENCE_PASS_READY","PASS_REISSUED"].includes(topic))return;
+ if(topic==="LEAD_RECEIVED")return; // The contact form and its inbox were removed; visitors write to the PIC on WhatsApp or WeChat.
+ if(topic==="PASS_REVOKED"){const id=(p as Payload&{passId?:string}).passId;if(!id)throw Error("Missing pass id");const pass=await db.eventPass.findUnique({where:{id},include:{account:true}});if(!pass||!pass.account.email)throw Error("Pass/customer email unavailable");
+  return deliver(pass.account.email,"IMDX — event pass revoked","Your IMDX 2027 event pass was revoked by the organizer. Previously saved QR codes no longer work. Sign in to view details: "+portal+"/account");}
  if(topic==="CONTACT_CHANGED"){const to=(p as Payload&{to?:string}).to;if(!to)throw Error("Missing recipient");return deliver(to,"IMDX — your account email was changed","The sign-in email for your IMDX 2027 account was changed and other devices were signed out. If this was not you, contact the organizer immediately.");}
- if(topic==="LEAD_RECEIVED"){if(!p.id)throw Error("Missing lead id");return deliver(toAdmin,"IMDX 2027 — new website enquiry","A new contact/partnership enquiry is waiting in the CMS lead inbox: "+portal+"/admin/leads");}
- if(topic==="PASS_READY"){const id=(p as Payload&{enrollmentId?:string}).enrollmentId;const r=id?await db.enrollment.findUnique({where:{id},include:{account:true}}):null;if(!r?.account.email)throw Error("Missing registration email");
-  if(r.status==="CANCELLED"||r.status==="REJECTED")return; // Withdrawn since the job was queued.
-  return deliver(r.account.email,"IMDX 2027 — your event pass is ready","Your personal entry pass is ready. For your security the QR code is only shown after you sign in: "+portal+"/account");}
- if(topic==="CONFERENCE_PASS_READY"){const id=(p as Payload&{enrollmentId?:string}).enrollmentId;const r=id?await db.enrollment.findUnique({where:{id},include:{account:true,conference:true}}):null;if(!r?.account.email)throw Error("Missing registration email");
-  if(r.status!=="CONFIRMED")return; // Payment undone or seat cancelled since the job was queued.
-  return deliver(r.account.email,"IMDX 2027 — your conference pass is ready","Your seat for "+(r.conference?.title||"the conference")+" is confirmed and your QR pass is ready. For your security the QR code is only shown after you sign in. Open My pass: "+portal+"/account?tab=visit");}
  if(topic==="CONFERENCE_CHANGED"){const id=(p as Payload&{enrollmentId?:string}).enrollmentId;const r=id?await db.enrollment.findUnique({where:{id},include:{account:true,conference:true}}):null;if(!r?.account.email)throw Error("Missing registration email");
   return deliver(r.account.email,"IMDX 2027 — programme update","The organizer updated the details of "+(r.conference?.title||"your conference")+". Please sign in to see the current date and time: "+portal+"/account");}
  throw Error("Unhandled topic: "+topic);

@@ -88,9 +88,7 @@ test("Booth staff passes follow the booth payment, and staff can hand them over 
   const info = await R.FINANCE.get(url); ok(info, 200, "status"); assert.equal(info.body.kind, "BOOTH_STAFF"); assert.ok(!JSON.stringify(info.body).includes("qrDataUrl"));
   ok(await R.FINANCE.post(url, {action: "SHOW"}), 403, "finance cannot see the QR");
   const shown = await R.OPERATIONS.post(url, {action: "SHOW"}); ok(shown, 200, "show"); assert.deepEqual(shown.body.passes.map(p => p.passId), (await passes()).map(p => p.passId));
-  const mails = () => db.notificationOutbox.count({where: {topic: "PASS_READY", dedupeKey: {startsWith: "pass-ready:" + enrollmentId}}});
-  await db.notificationOutbox.updateMany({where: {dedupeKey: "pass-ready:" + enrollmentId}, data: {createdAt: new Date(Date.now() - 120000)}});
-  ok(await R.OPERATIONS.post(url, {action: "SEND"}), 200, "send"); assert.equal(await mails(), 2); ok(await R.OPERATIONS.post(url, {action: "SEND"}), 409, "not twice in a minute");
+  ok(await R.OPERATIONS.post(url, {action: "SEND"}), 400, "passes are not sent by e-mail");
 
   // The person also holds a conference seat that relies on this exhibition pass; it must not lose the main entrance.
   const me = (await person.get("/api/customer/me")).body, conf = await db.conference.create({data: {eventId: S.booth.eventId, title: "Free talk " + run, slug: "free-" + run, published: true, capacity: 5, feeMinor: 0n}});
@@ -107,6 +105,7 @@ test("Booth staff passes follow the booth payment, and staff can hand them over 
   assert.ok((await db.eventPass.findUnique({where: {id: old}})).replacedById, "the old pass cannot come back");
   await db.eventPass.updateMany({where: {enrollmentId}, data: {status: "REVOKED"}});
   assert.equal((await row()).pass, "MISSING"); ok(await R.OPERATIONS.post(url, {action: "ISSUE"}), 201, "issue a missing pass"); assert.equal((await row()).pass, "ISSUED");
+  assert.equal(await db.notificationOutbox.count({where: {topic: {contains: "PASS"}, dedupeKey: {contains: enrollmentId}}}), 0, "no pass e-mail in the whole flow");
 
   // A Super Admin who moves the confirmed booking away directly also ends the passes.
   const SA = await adminLogin("SUPER_ADMIN");

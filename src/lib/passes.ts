@@ -22,7 +22,6 @@ export async function issueConferencePasses(tx: Tx, enrollmentId: string) {
     await tx.eventPass.updateMany({where: {enrollmentId: e.id, entitlement, status: "REVOKED", replacedById: null}, data: {replacedById: pass.id}});
     issued++;
   }
-  if (issued) await tx.notificationOutbox.create({data: {topic: "CONFERENCE_PASS_READY", dedupeKey: "conference-pass:" + e.id + ":" + Date.now(), payload: {enrollmentId: e.id}}});
   return issued;
 }
 export async function revokeEnrollmentPasses(tx: Tx, enrollmentId: string, reason: string) {

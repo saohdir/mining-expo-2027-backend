@@ -92,6 +92,7 @@ test("contract and invoice files: staff add them, checked by content, invisible 
   const d = await R.SALES.form(path, {kind: "CONTRACT", title: "Booth contract"}, {name: "Kontrak PT Uji Coba 合同.pdf"}); ok(d, 201, "add contract"); S.contract = d.body.document;
   assert.ok(!("fileKey" in S.contract), "storage key stays internal");
   assert.equal((await R.FINANCE.get(path)).body.documents.length, 1);
+  const f = await R.FINANCE.form(path, {kind: "CONTRACT", title: "Cooperation contract"}, {}); ok(f, 201, "Finance adds a contract too"); S.finContract = f.body.document;
   ok(await S.cust.get("/api/customer/booth-documents/" + S.contract.id), 404, "not before the booking is confirmed");
 });
 
@@ -128,16 +129,17 @@ test("confirming the deal: Operations only, chosen booths, no payment needed, no
 test("the customer sees the confirmed booth and downloads its documents; nobody else can", async () => {
   const mine = (await S.cust.get("/api/customer/me")).body.requests;
   assert.equal(mine.length, 1); assert.equal(mine[0].status, "CONFIRMED"); assert.equal(mine[0].company, "PT Uji Coba");
-  assert.deepEqual(mine[0].assignments.map(a => a.boothUnit.id).sort(), [S.units[0].id, S.units[1].id].sort()); assert.deepEqual(mine[0].documents.map(d => d.title), ["Booth contract"]);
+  assert.deepEqual(mine[0].assignments.map(a => a.boothUnit.id).sort(), [S.units[0].id, S.units[1].id].sort()); assert.deepEqual(mine[0].documents.map(d => d.title).sort(), ["Booth contract", "Cooperation contract"]);
   const doc = "/api/customer/booth-documents/", get = await S.cust.get(doc + S.contract.id); ok(get, 200, "download");
   assert.equal(get.body, PDF.toString()); assert.match(get.headers.get("content-disposition"), /^attachment; filename="Kontrak PT Uji Coba _\.pdf"; filename\*=UTF-8''Kontrak%20PT%20Uji%20Coba%20%E5%90%88%E5%90%8C\.pdf$/);
+  ok(await S.cust.get(doc + S.finContract.id), 200, "contract added by Finance"); ok(await S.other.get(doc + S.finContract.id), 404, "only the customer with the booth");
   ok(await S.other.get(doc + S.contract.id), 404, "other customer"); ok(await new Client("anon").get(doc + S.contract.id), 401, "anonymous");
   const path = `/api/admin/booth-requests/${S.requestId}/documents`;
   const inv = await R.FINANCE.form(path, {kind: "INVOICE", title: "Booth invoice"}, {}); ok(inv, 201, "add invoice");
   assert.equal(await db.notificationOutbox.count({where: {topic: "BOOTH_DOCUMENT_ADDED", payload: {path: ["boothRequestId"], equals: S.requestId}}}), 1, "customer is told about files added later");
   ok(await S.cust.get(doc + inv.body.document.id), 200, "download invoice");
   ok(await R.FINANCE.del(`${path}/${inv.body.document.id}`, {reason: "Wrong file uploaded"}), 200, "remove"); ok(await S.cust.get(doc + inv.body.document.id), 404, "removed file");
-  assert.equal((await S.cust.get("/api/customer/me")).body.requests[0].documents.length, 1);
+  assert.equal((await S.cust.get("/api/customer/me")).body.requests[0].documents.length, 2);
   ok(await R.SALES.get(`${path}/${S.contract.id}`), 200, "staff download");
 });
 
