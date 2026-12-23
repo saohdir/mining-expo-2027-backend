@@ -350,3 +350,12 @@ button.fp-display-option[aria-checked="true"] strong::before{content:"● ";colo
 .imdx-cms .booth-admin-actions>.record,.imdx-cms .booth-admin-actions>form{align-self:stretch;box-sizing:border-box}
 .imdx-cms .booth-admin-actions>.form-grid>button{align-self:end;justify-self:start}
 .imdx-cms .ledger-panel{padding:18px}
+
+/* QR pass of a conference registration. */
+.pass-facts{display:grid;gap:10px;margin:4px 0 14px}
+.pass-facts>div{display:grid;grid-template-columns:90px minmax(0,1fr);gap:10px;align-items:start}
+.pass-facts dt{color:var(--cms-muted);font-size:13px}
+.pass-facts dd{margin:0;font-size:15px;overflow-wrap:anywhere}
+.payment-pass-link{margin:10px 0 0}
+@media print{.print-one-pass .cms-drawer-backdrop,.print-one-pass .pass-drawer .printable-pass:not(.print-target){display:none!important}
+ .print-one-pass .pass-drawer{position:absolute!important;inset:0 auto auto 0!important;overflow:visible!important;box-shadow:none!important;animation:none!important}}

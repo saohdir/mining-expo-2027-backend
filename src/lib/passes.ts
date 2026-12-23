@@ -16,11 +16,13 @@ export async function issueConferencePasses(tx: Tx, enrollmentId: string) {
   for (const entitlement of wanted) {
     if (e.passes.some(p => p.entitlement === entitlement)) continue;
     const token = randomToken();
-    await tx.eventPass.create({data: {accountId: e.accountId, enrollmentId: e.id, eventId: e.eventId, tokenHash: hashToken(token), shortCodeHash: shortCodeHash(shortCodeFor(token)),
+    const pass = await tx.eventPass.create({data: {accountId: e.accountId, enrollmentId: e.id, eventId: e.eventId, tokenHash: hashToken(token), shortCodeHash: shortCodeHash(shortCodeFor(token)),
       encryptedToken: sealToken(token), expiresAt: e.event.endsAt, entitlement}});
+    // A pass withdrawn earlier is now replaced, so it can no longer be reissued into a second valid pass.
+    await tx.eventPass.updateMany({where: {enrollmentId: e.id, entitlement, status: "REVOKED", replacedById: null}, data: {replacedById: pass.id}});
     issued++;
   }
-  if (issued) await tx.notificationOutbox.create({data: {topic: "ENROLLMENT_REVIEWED", dedupeKey: "conference-pass:" + e.id + ":" + Date.now(), payload: {enrollmentId: e.id}}});
+  if (issued) await tx.notificationOutbox.create({data: {topic: "CONFERENCE_PASS_READY", dedupeKey: "conference-pass:" + e.id + ":" + Date.now(), payload: {enrollmentId: e.id}}});
   return issued;
 }
 export async function revokeEnrollmentPasses(tx: Tx, enrollmentId: string, reason: string) {

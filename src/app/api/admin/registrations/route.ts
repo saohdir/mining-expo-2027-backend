@@ -3,6 +3,7 @@ import {db} from "@/lib/db";
 import {admin} from "@/lib/auth";
 import {failure,HttpError} from "@/lib/errors";
 import {Prisma} from "@prisma/client";
+import {conferencePassSelect,conferencePassState} from "@/lib/conference-pass";
 
 const types=["VISITOR","CONFERENCE","EXHIBITOR"] as const;
 const statuses=["DRAFT","SUBMITTED","PENDING_REVIEW","CONFIRMED","REJECTED","CANCELLED"] as const;
@@ -39,10 +40,10 @@ export async function GET(req:NextRequest){try{
  const orderBy:Prisma.EnrollmentOrderByWithRelationInput[]=sk==="customer"?[{account:{profile:{fullName:dir}}},{createdAt:"desc"}]:sk==="type"?[{type:dir},{createdAt:"desc"}]:sk==="status"?[{status:dir},{createdAt:"desc"}]:[{createdAt:dir}];
  const [total,rows]=await Promise.all([db.enrollment.count({where}),db.enrollment.findMany({
  where,take:limit,skip:(page-1)*limit,orderBy,
- include:{account:{select:{email:true,phone:true,profile:{select:{fullName:true,organization:true}}}},conference:{select:{title:true}}}
+ include:{account:{select:{email:true,phone:true,profile:{select:{fullName:true,organization:true}}}},...conferencePassSelect}
  })]);
  await db.auditLog.create({data:{adminId:actor.id,action:"REGISTRATION_LIST_VIEW",resourceType:"Report",resourceId:"registrations",afterState:{page,limit,filters:Object.fromEntries(p.entries())}}});
  return NextResponse.json({page,limit,total,rows:rows.map(x=>({id:x.id,type:x.type,status:x.status,createdAt:x.createdAt,confirmedAt:x.confirmedAt,
  accountId:x.accountId,customerName:x.account.profile?.fullName??"",email:x.account.email,phone:x.account.phone,organization:x.account.profile?.organization,
- conference:x.conference?.title??null}))},{headers:{"Cache-Control":"private,no-store"}});
+ conference:x.conference?.title??null,pass:x.type==="CONFERENCE"?conferencePassState(x):null}))},{headers:{"Cache-Control":"private,no-store"}});
  }catch(e){return failure(e)}}

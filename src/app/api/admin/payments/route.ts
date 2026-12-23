@@ -30,7 +30,7 @@ export async function GET(req:NextRequest){
   ]);
   return NextResponse.json({total,page,limit:30,records:records.map(item=>{
    const totals=financeTotals(item.totalMinor,item.transfers,item.adjustments.filter(r=>r.type==="REVERSAL").map(r=>r.amountMinor));const summary=customerPaymentState(item,item.transfers,item.adjustments);
-   return {id:item.id,number:item.number,status:item.status,createdAt:item.createdAt,issuedAt:item.issuedAt,dueAt:item.dueAt,
+   return {id:item.id,conferenceSeatId:item.enrollment?.type==="CONFERENCE"?item.enrollmentId:null,number:item.number,status:item.status,createdAt:item.createdAt,issuedAt:item.issuedAt,dueAt:item.dueAt,
     customerName:item.account.profile?.fullName||item.account.email||"Customer",organization:item.account.profile?.organization||null,email:item.account.email,
     bookingType:item.enrollment?item.enrollment.type:item.boothRequest?"EXHIBITOR":"OTHER",
     bookingLabel:item.enrollment?.conference?.title|| (item.boothRequest?"Exhibitor booth request":""),
