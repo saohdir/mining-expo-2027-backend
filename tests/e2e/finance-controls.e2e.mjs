@@ -3,7 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {PrismaClient} from "@prisma/client";
-import {adminLogin, customerSignup, BASE} from "./lib.mjs";
+import {adminLogin, customerSignup, BASE, uploadInvoice} from "./lib.mjs";
 
 const db = new PrismaClient();
 const run = Date.now().toString(36);
@@ -21,9 +21,8 @@ async function paidConference(c, fee) {
 }
 async function issuedInvoice(c, enrollmentId, total) {
   const me = (await c.get("/api/customer/me")).body;
-  const d = await R.FINANCE.post("/api/admin/invoices", {accountId: me.id, enrollmentId, items: [{description: "Conference seat", quantity: 1, unitPriceMinor: String(total)}], minimumDpMinor: "1000000"});
-  ok(d, 201, "draft");
-  ok(await R.FINANCE.post(`/api/admin/invoices/${d.body.id}/issue`, {}), 200, "issue");
+  const d = await uploadInvoice(R.FINANCE, {accountId: me.id, enrollmentId, amountMinor: total});
+  ok(d, 201, "invoice uploaded");
   return d.body.id;
 }
 const invoiceOf = async (c, id) => (await c.get("/api/customer/invoices")).body.invoices.find(i => i.id === id);

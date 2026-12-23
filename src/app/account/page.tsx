@@ -7,7 +7,7 @@ import {InvoicePanel,type CustomerInvoice} from "./InvoicePanel";
 import {AccountSecurity,AttendanceHistory} from "./AccountSecurity";
 import {ActionNeeded} from "./ActionNeeded";
 import {AuthPanel} from "./AuthPanel";
-import {BoothStaffPanel} from "./TeamPanels";
+import {BoothBookings,type CustomerBooth} from "./BoothBookings";
 import {FeeEstimate} from "./FeeEstimate";
 import {Journeys} from "./Journeys";
 import {PrepChecklist,RecentUpdates,prepItems} from "./PortalHome";
@@ -18,8 +18,6 @@ type ApiError={error?:string;message?:string;issues?:{field:string;message:strin
 type EventRecord={id:string;code:string;title:string;startsAt:string;venue:string;conferences:{id:string;title:string;startsAt:string|null;feeMinor:string|null;capacity:number|null;remainingSeats:number|null;registrationState:"AVAILABLE"|"FULL"|"NOT_READY"}[]};
 type AccountData={phone?:string|null;verifiedPhoneAt?:string|null;id:string;email:string|null;profile:{salutation?:string|null;fullName:string;organization?:string|null;jobTitle?:string|null;country?:string|null}|null;
  enrollments:{id:string;type:string;status:string;conference?:{id:string;title:string;feeMinor:string|null}|null}[];requests:CustomerBooth[];invoices:{id:string;boothRequestId:string|null;number:string;status:string;totalMinor:string}[]};
-type BoothOfferView={id:string;revision:number;offeredUnits:{id:string;code:string;hall:string|null;zone:string|null;areaSqm:string}[];offeredAreaSqm:string;quotedPriceMinor:string;expiresAt:string|null;acceptedAt:string|null;createdAt:string};
-type CustomerBooth={id:string;createdAt:string;status:string;requestedAreaSqm:string;preferredUnitIds:string[];holds:{id:string;expiresAt:string;boothUnit:{code:string;hall:string|null}}[];floorplan:{versionNo:number;units:{id:string;code:string;hall:string|null}[]};offers:BoothOfferView[];assignments:{boothUnit:{code:string;hall:string|null;areaSqm:string}}[]};
 async function request(path:string,options:RequestInit={}){const res=await fetch(path,{...options,headers:{...(options.body?{"Content-Type":"application/json"}:{}),...options.headers},cache:"no-store"});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error((data as ApiError).message||(data as ApiError).issues?.map(i=>i.message).join(", ")||"Request failed");return data;}
 const send=(path:string,data:unknown)=>request(path,{method:"POST",body:JSON.stringify(data)});
 const money=(v:string)=>"Rp "+Number(v).toLocaleString("id-ID",{maximumFractionDigits:0});
@@ -31,7 +29,7 @@ function PIcon({name}:{name:string}){const d:Record<string,string>={home:"M3 11 
 export default function AccountPage(){
  const [me,setMe]=useState<AccountData|null>(null),[events,setEvents]=useState<EventRecord[]>([]),[invoices,setInvoices]=useState<{invoices:CustomerInvoice[]}|null>(null),[passes,setPasses]=useState<{passes:PassView[]}|null>(null);
  const [loading,setLoading]=useState(true),[message,setMessage]=useState(""),[busy,setBusy]=useState(false),[mode,setMode]=useState<"register"|"login">("register"),[email,setEmail]=useState(""),[channel,setChannel]=useState<"EMAIL"|"SMS">("EMAIL"),[phone,setPhone]=useState(""),[smsAvailable,setSmsAvailable]=useState(false),[name,setName]=useState(""),[challenge,setChallenge]=useState(""),[otp,setOtp]=useState(""),[tab,setTab]=useState("overview");
- const [area,setArea]=useState("18"),[conference,setConference]=useState(""),[online,setOnline]=useState(false);
+ const [conference,setConference]=useState(""),[online,setOnline]=useState(false);
  const reload=useCallback(async()=>{const results=await Promise.allSettled([request("/api/customer/me"),request("/api/public/events"),request("/api/customer/invoices"),request("/api/customer/passes")]);if(results[0].status==="fulfilled")setMe(results[0].value);else setMe(null);if(results[1].status==="fulfilled")setEvents(results[1].value.events||[]);if(results[2].status==="fulfilled")setInvoices(results[2].value);if(results[3].status==="fulfilled")setPasses(results[3].value);setLoading(false)},[]);
  // AT-057 / NFR-31: keep the selected conference/tab across sign-in and OTP; restore once signed in.
  useEffect(()=>{try{const q=new URLSearchParams(window.location.search);const unit=q.get("request"),conf=q.get("conference"),t=q.get("tab")||(window.location.hash==="#booth"?"booth":"");const next=safeNextPage(q.get("next"));if(unit||t||conf||next)sessionStorage.setItem("imdx-intent",JSON.stringify({next,conf,tab:unit?"booth":conf?"conference":t}))}catch{}},[]);
@@ -99,7 +97,7 @@ export default function AccountPage(){
        {x.status==="CONFIRMED"?<span className="status">Confirmed</span>
         :x.conference?.feeMinor==="0"?<span className="micro">Free programme · awaiting organizer confirmation</span>
         :x.conference?.feeMinor===null||!x.conference?<span className="micro">Fee not approved</span>
-        :["SUBMITTED","PENDING_REVIEW"].includes(x.status)?<><span className="status">Waiting for payment</span><ConferencePayment key={String(online)} enrollmentId={x.id} online={online} invoice={invoices?.invoices.find(i=>i.enrollmentId===x.id&&["AWAITING_PAYMENT","DP_RECEIVED"].includes(i.state))} onChanged={()=>void reload()} openInvoices={()=>setTab("payments")}/></>
+        :["SUBMITTED","PENDING_REVIEW"].includes(x.status)?<><span className="status">Waiting for payment</span><ConferencePayment key={String(online)} enrollmentId={x.id} conference={x.conference.title} online={online} invoice={invoices?.invoices.find(i=>i.enrollmentId===x.id&&["AWAITING_PAYMENT","DP_RECEIVED"].includes(i.state))} onChanged={()=>void reload()} openInvoices={()=>setTab("payments")}/></>
         :<span className="micro">No invoice action available for this status</span>}</div>)}
       {event?.conferences?.length?<ParticipantSection p={me} onSaved={()=>void reload()} intro="Conference seats are personal: the delegate's details appear on the badge and attendance list."/>:null}
       {event?.conferences?.length?<form onSubmit={e=>{e.preventDefault();void doAction(()=>send("/api/customer/registrations",{eventCode:event.code,kind:"CONFERENCE",conferenceId:conference,consent:true}),selectedConference&&Number(selectedConference.feeMinor)>0?"Registration received. Choose how to pay below.":"Conference request submitted for review.")}}>
@@ -111,43 +109,15 @@ export default function AccountPage(){
        <button disabled={busy||!selectedConference||selectedConference.registrationState!=="AVAILABLE"||!participantComplete(me)}>Submit conference registration</button>
        {selectedConference?.registrationState==="FULL"&&<button type="button" className="ghost" disabled={busy} onClick={()=>void doAction(()=>send("/api/customer/waitlist",{conferenceId:selectedConference.id}),"You are on the waitlist. This is not a booking; the organizer will contact you if a seat is released.")}>Join waitlist</button>}</form>:<p>Conference registration has not been published by the organizer yet.</p>}
     </section>}
-    {tab==="booth"&&<section><h2>Exhibit at IMDX 2027</h2><p>To rent a booth, contact our exhibition PIC. See the <a href="/floorplan">floorplan</a> for the booths that are still available. Bookings recorded by the organizer appear here.</p>
-     {participantComplete(me)?<BoothContact/>:<ParticipantSection p={me} onSaved={()=>void reload()} intro="Complete these details to see the contact of our exhibition PIC."/>}
-     {team.estimator&&<div><label>Area for a price estimate (m²)<input type="number" step="1" min="1" max="10000" value={area} onChange={e=>setArea(e.target.value)}/></label><FeeEstimate area={area}/></div>}
-     {me.requests.map(x=>{const offer=x.offers[0];return <article className="booth-customer-card" key={x.id}>
-       <div className="booth-card-top"><div><p className="eyebrow">BOOTH BOOKING / {x.id.slice(0,8)}</p><h3>Requested {x.requestedAreaSqm} m²</h3></div><span className="status">{x.status.replaceAll("_"," ")}</span></div>
-       <p className="micro">Booths: {x.preferredUnitIds.map(id=>x.floorplan.units.find(u=>u.id===id)?.code||id.slice(0,8)).join(", ")||"to be agreed"} · Floorplan v{x.floorplan.versionNo}</p>
-       {offer?<div className="booth-quotation"><span className="eyebrow">ORGANIZER QUOTATION / REVISION {offer.revision}</span>
-        <strong>{money(offer.quotedPriceMinor)}</strong>
-        <p>Offered {offer.offeredAreaSqm} m² · {offer.offeredUnits.map(u=>u.code+(u.hall?" ("+u.hall+")":"")).join(", ")}</p>
-        <p className="micro">Issued {new Date(offer.createdAt).toLocaleDateString("en-GB",{timeZone:"Asia/Jakarta"})}{offer.expiresAt?" · Expires "+new Date(offer.expiresAt).toLocaleDateString("en-GB",{timeZone:"Asia/Jakarta"}):""}</p>
-        {offer.acceptedAt?<p className="micro"><strong>Accepted:</strong> {new Date(offer.acceptedAt).toLocaleString("en-GB",{timeZone:"Asia/Jakarta",dateStyle:"medium",timeStyle:"short"})} WIB</p>:<p className="micro">Offer is not a reservation. Operations will allocate only after approved payment verification.</p>}
-       </div>:<p className="micro">The organizer is preparing your quotation. Booths are not held until the organizer confirms them.</p>}
-       {team.staff&&x.status==="CONFIRMED"&&<BoothStaffPanel boothRequestId={x.id}/>}
-       {x.assignments.length>0&&<p><strong>Assigned units:</strong> {x.assignments.map(a=>a.boothUnit.code).join(", ")}</p>}
-       {x.holds.filter(h=>new Date(h.expiresAt)>new Date()).length>0&&
-        <p className="micro"><strong>Organizer temporary hold (not final booking):</strong> {x.holds.filter(h=>new Date(h.expiresAt)>new Date()).map(h=>h.boothUnit.code+" until "+new Date(h.expiresAt).toLocaleString("en-GB",{timeZone:"Asia/Jakarta",dateStyle:"medium",timeStyle:"short"})+" WIB").join("; ")}. Finance still verifies all payments manually.</p>}
-       {me.invoices.filter(inv=>inv.boothRequestId===x.id).map(inv=><p className="micro" key={inv.id}>
-         <strong>Invoice {inv.number}:</strong> {inv.status==="PAID"?"Paid in full":inv.status==="PARTIALLY_PAID"?"DP verified":inv.status.replaceAll("_"," ")}
-       </p>)}
-       <details className="booth-history"><summary>Quotation & booking history</summary>
-         <ol><li>Booking recorded · {new Date(x.createdAt).toLocaleString("en-GB",{timeZone:"Asia/Jakarta",dateStyle:"medium",timeStyle:"short"})} WIB</li>
-         {x.offers.slice().reverse().map(revision=><li key={revision.id}>
-           Revision {revision.revision} quoted · {new Date(revision.createdAt).toLocaleString("en-GB",{timeZone:"Asia/Jakarta",dateStyle:"medium",timeStyle:"short"})} WIB
-           {revision.acceptedAt?" · Accepted "+new Date(revision.acceptedAt).toLocaleString("en-GB",{timeZone:"Asia/Jakarta",dateStyle:"medium",timeStyle:"short"})+" WIB":""}
-         </li>)}</ol>
-         <p className="micro">Only your quotation records are displayed. Internal staff notes and audit reasons are not published.</p>
-       </details>
-       <div className="cms-row-actions">
-       {x.status==="OFFERED"&&offer&&!offer.acceptedAt&&<button disabled={busy||Boolean(offer.expiresAt&&new Date(offer.expiresAt)<=new Date())}
-         onClick={()=>void doAction(()=>send("/api/customer/booth-requests/"+x.id+"/accept",{offerId:offer.id}),"Organizer quotation accepted. Final allocation requires verified payment.")}>Accept quotation revision {offer.revision}</button>}
-       {["ACCEPTED","WAITING_INVOICE","INVOICED","ALLOCATION_PENDING"].includes(x.status)&&offer?.acceptedAt&&<button disabled={busy} onClick={()=>void doAction(()=>send("/api/customer/manual-payment-request",{boothRequestId:x.id}),"Invoice request submitted.")}>Request manual invoice</button>}
-       </div></article>})}
+    {tab==="booth"&&<section><h2>Exhibit at IMDX 2027</h2><p>To rent a booth, look at the <a href="/floorplan">floorplan</a> and chat with our exhibition PIC. After you have agreed on a booth, it appears here together with your contract and invoice.</p>
+     <BoothBookings bookings={me.requests} staff={team.staff}/>
+     {participantComplete(me)?<BoothContact title={me.requests.length?"Questions or another booth? Contact the PIC":undefined}/>:<ParticipantSection p={me} onSaved={()=>void reload()} intro="Complete these details to see the contact of our exhibition PIC."/>}
+     {team.estimator&&<FeeEstimate/>}
     </section>}
-    {tab==="payments"&&<section><h2>Invoices</h2><p>Conference invoices can be paid online or by bank transfer; booth invoices by bank transfer. After a transfer you can send your proof here, and the organizer confirms the payment after checking it.</p>
+    {tab==="payments"&&<section><h2>Invoices</h2><p>Conference invoices can be paid online or by bank transfer. After a transfer you can send your proof here, and the organizer confirms the payment after checking it. Booth invoices are in the <button type="button" className="link" onClick={()=>setTab("booth")}>Booth</button> section.</p>
       {invoices?.invoices?.length?invoices.invoices.map(x=><InvoicePanel key={x.id} invoice={x} onChanged={()=>void reload()}/>):<p>No invoices yet. Choose how to pay on your conference card.</p>}
      </section>}
-    {tab==="documents"&&<DocumentsPanel invoices={invoices?.invoices||[]} passes={passes?.passes||[]} exhibitor={me.requests.length>0}/>}
+    {tab==="documents"&&<DocumentsPanel invoices={invoices?.invoices||[]} passes={passes?.passes||[]} bookings={me.requests}/>}
     {tab==="profile"&&<section><h2>My profile</h2><p>Verified email: <strong>{me.email||"—"}</strong>{me.phone?<> · Verified phone: <strong>{me.phone}</strong></>:null}</p><p className="micro">Your name is matched at the gate. If you change it after a pass was issued, ask the organizer to reissue your pass.</p><form key={me.id} onSubmit={e=>{e.preventDefault();const form=new FormData(e.currentTarget);void doAction(()=>request("/api/customer/me",{method:"PATCH",body:JSON.stringify(Object.fromEntries(form))}),"Profile saved.")}}>
       <div className="form-grid"><label>Full name<input name="fullName" required defaultValue={me.profile?.fullName}/></label><label>Company<input name="organization" defaultValue={me.profile?.organization||""}/></label>
       <label>Job title<input name="jobTitle" defaultValue={me.profile?.jobTitle||""}/></label><label>Country<input name="country" defaultValue={me.profile?.country||"Indonesia"}/></label><label>Business updates by<select name="notifyChannel" defaultValue={(me.profile as {notifyChannel?:string}|null)?.notifyChannel||"EMAIL"}><option value="EMAIL">Email (default)</option><option value="WHATSAPP" disabled={!me.phone}>WhatsApp (verified mobile required)</option></select></label></div>

@@ -5,8 +5,7 @@ import {db} from "@/lib/db";
 import {admin} from "@/lib/auth";
 import {failure, HttpError} from "@/lib/errors";
 
-// OFFERED may only be set by the dedicated versioned /offer endpoint.
-// ACCEPTED may only be set by the customer-specific latest-offer acceptance.
+// CONFIRMED may only be set by /assign, together with the booths. OFFERED and ACCEPTED belong to the former online quotation.
 const schema = z.object({
   status: z.enum(["UNDER_REVIEW", "WAITING_INVOICE", "REJECTED", "CANCELLED"]),
   reason: z.string().min(8).max(500),
@@ -17,7 +16,9 @@ const transitions: Record<string, string[]> = {
   UNDER_REVIEW: ["REJECTED", "CANCELLED"],
   OFFERED: ["UNDER_REVIEW", "REJECTED", "CANCELLED"],
   ACCEPTED: ["WAITING_INVOICE", "CANCELLED"],
-  WAITING_INVOICE: ["CANCELLED"]
+  WAITING_INVOICE: ["CANCELLED"],
+  INVOICED: ["CANCELLED"],
+  ALLOCATION_PENDING: ["CANCELLED"]
 };
 
 export async function POST(req: NextRequest, {params}: {params: Promise<{id: string}>}) {
@@ -53,7 +54,8 @@ export async function POST(req: NextRequest, {params}: {params: Promise<{id: str
           afterState: {status: input.status, reason: input.reason}
         }
       });
-      await tx.notificationOutbox.create({
+      // Customers only see confirmed bookings, so other status changes are internal.
+      if (request.status === "CONFIRMED") await tx.notificationOutbox.create({
         data: {
           topic: "BOOTH_STATUS_UPDATED",
           dedupeKey: "booth-status:" + id + ":" + input.status + ":" + crypto.randomUUID(),

@@ -111,11 +111,11 @@ export const OVERRIDES: Record<string, Omit<ConfirmOptions, "reason" | "override
     impact: ["Bypasses the automatic visitor entry policy.", "Recorded in the audit log as an override."]},
   EXHIBITOR_POLICY: {title: "Confirm this exhibitor without booth allocation?", tone: "warning",
     changes: ["The exhibitor registration becomes CONFIRMED."],
-    impact: ["Normally confirmed through quotation, payment and booth assignment; that workflow is skipped.", "Recorded in the audit log as an override."]},
+    impact: ["Normally confirmed in Booth bookings, together with the booths; that step is skipped.", "Recorded in the audit log as an override."]},
   FEE_NOT_APPROVED: {title: "Confirm without an approved conference fee?", tone: "warning",
     changes: ["The registration becomes CONFIRMED and a conference pass is issued."],
     impact: ["The programme has no approved fee, so no invoice is expected.", "Recorded in the audit log as an override."]},
   INVALID_TRANSITION: {title: "Force this booth request status?", tone: "danger",
     changes: ["The booth request moves to the chosen status outside the normal order."],
-    impact: ["Quotations, invoices and assignments are not changed automatically; check them afterwards.", "The customer is notified of the new status.", "Recorded in the audit log as an override."]}
+    impact: ["Booths and invoices are not changed automatically; check them afterwards.", "The customer is notified if the booking was confirmed before.", "Recorded in the audit log as an override."]}
 };

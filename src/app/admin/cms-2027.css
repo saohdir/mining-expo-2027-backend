@@ -342,3 +342,11 @@ button.fp-display-option{display:flex!important;flex-direction:column;align-item
 button.fp-display-option span{font-size:13px;font-weight:400;color:#5c6b78;line-height:1.45}
 button.fp-display-option[aria-checked="true"]{border-color:#c2410c!important;background:#fff4ec!important;box-shadow:inset 0 0 0 1px #c2410c}
 button.fp-display-option[aria-checked="true"] strong::before{content:"● ";color:#c2410c}
+
+/* Uploaded booth documents, invoice upload and payment records. */
+.imdx-cms .cms-picker-wrap{grid-template-columns:minmax(0,1fr)}
+.imdx-cms .cms-picker-wrap select{min-width:0;max-width:100%}
+.imdx-cms .cms-picked>div{min-width:0;overflow-wrap:anywhere}
+.imdx-cms .booth-admin-actions>.record,.imdx-cms .booth-admin-actions>form{align-self:stretch;box-sizing:border-box}
+.imdx-cms .booth-admin-actions>.form-grid>button{align-self:end;justify-self:start}
+.imdx-cms .ledger-panel{padding:18px}

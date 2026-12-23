@@ -26,7 +26,7 @@ export default function PaymentManagement(){
   try{
    if(!reason.trim()||reason.trim().length<10)throw Error("Provide at least 10 characters describing the verified decision.");
    if(action==="CANCELLED"){
-    if(selected.verifiedReceiptCount)throw Error("This invoice has verified receipts. Cancellation needs a separately approved reversal/refund.");
+    if(selected.verifiedReceiptCount)throw Error("This invoice has verified receipts. Use Payment records below to undo the verification, or cancel there and record the refund.");
     await run("/api/admin/invoices/"+selected.id+"/cancel","POST",{reason});
    }else if(action==="DP_RECEIVED"||action==="PAID_IN_FULL"){
     if(!["ISSUED","SENT","PARTIALLY_PAID"].includes(selected.status))throw Error("Issue the invoice before recording an incoming transfer.");
@@ -47,7 +47,7 @@ export default function PaymentManagement(){
  };
  return <main className="portal-shell portal-payments">
  <nav className="portal-top"><a className="brandmark brandmark-image" href="/"><img src="/assets/imd-logo-orange.webp" alt="IMDX Indonesia Mining and Downstream Industries Exhibition 2027"/></a><span>IMDX 2027 / ORGANIZER CMS</span><a href="/admin">Back to dashboard ↗</a></nav>
- <header className="portal-heading cms-editorial-heading"><p className="eyebrow">04 / FINANCE OPERATIONS</p><h1>Payments <em>& reconciliation.</em></h1><p>Online conference payments (Midtrans) are recorded automatically. For bank transfers, update the invoice after checking the money in the bank account.</p></header>
+ <header className="portal-heading cms-editorial-heading"><p className="eyebrow">04 / FINANCE OPERATIONS</p><h1>Payments <em>& reconciliation.</em></h1><p>Online conference payments (Midtrans) are recorded automatically. For bank transfers, upload the invoice in Invoices, then verify the transfer here after checking the money in the bank account.</p></header>
  {message&&<div className="notice" role="status">{message}</div>}
  {loading?<section className="cms-panel">Loading invoices…</section>:!me?<section className="cms-panel"><p>Sign in to the CMS first.</p><a className="button-link" href="/admin">CMS sign in</a></section>:
  <>
@@ -63,11 +63,11 @@ export default function PaymentManagement(){
  <div className="payment-record-top"><small>{inv.number}</small><CmsStatus domain="Payment" value={inv.paymentStatus}/></div>
  <strong>{inv.customerName}</strong><span>{inv.bookingType} {inv.bookingLabel?"· "+inv.bookingLabel:""}</span>
  <div className="payment-record-bottom"><b>{rp(inv.totalMinor)}</b><small>Remaining {rp(inv.outstandingMinor)}</small></div></button>):
- <div className="payment-empty">No invoices found. Create and issue an invoice from the CMS finance menu first.</div>}
+ <div className="payment-empty">No invoices found. Upload an invoice in Invoices first.</div>}
  <div className="payment-pagination"><button className="ghost cms-small" disabled={page===1} onClick={()=>setPage(n=>Math.max(1,n-1))}>← Previous</button><span>Page {page} / {Math.max(1,Math.ceil(payload.total/30))}</span><button className="ghost cms-small" disabled={page*30>=payload.total} onClick={()=>setPage(n=>n+1)}>Next →</button></div>
  </section>
  <section className="cms-panel payment-detail-panel">
- {!selected?<div className="payment-empty payment-placeholder"><span className="eyebrow">PAYMENT DETAIL</span><h2>Select an invoice.</h2><p>Choose a customer invoice to view the balance and update its verified payment status.</p><a href="/admin/workspace?section=finance">Create invoice in CMS ↗</a></div>:<>
+ {!selected?<div className="payment-empty payment-placeholder"><span className="eyebrow">PAYMENT DETAIL</span><h2>Select an invoice.</h2><p>Choose a customer invoice to view the balance and update its verified payment status.</p><a href="/admin/workspace?section=finance">Upload an invoice ↗</a></div>:<>
  <p className="eyebrow">CUSTOMER PAYMENT DETAIL</p><h2>{selected.customerName}</h2>
  <p className="payment-subtitle">{selected.organization||selected.bookingType} · {selected.email||"No email provided"}</p>
  <div className="payment-balance-grid"><div><span>Invoice total</span><strong>{rp(selected.totalMinor)}</strong></div><div><span>Confirmed received</span><strong>{rp(selected.paidMinor)}</strong></div><div><span>Outstanding</span><strong>{rp(selected.outstandingMinor)}</strong></div></div>
@@ -88,7 +88,7 @@ export default function PaymentManagement(){
  </>}
  <label>Reason / audit note<textarea required minLength={10} maxLength={300} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Why is this status being updated?"/></label>
  <button type="submit" disabled={saving||!action}>{saving?"Saving…":"Save payment status ↗"}</button>
- <p className="micro">Pending is the default until Finance verifies funds. Existing verified receipts cannot be deleted or overwritten. For a paid invoice cancellation, use the separately approved reversal/refund workflow.</p>
+ <p className="micro">Pending is the default until Finance verifies funds. Existing verified receipts cannot be deleted or overwritten. For a wrong verification or a refund, use Payment records below.</p>
  </form>:<p className="warning">Read-only view. Only Finance or Super Admin may confirm manual payments.</p>}
  {me&&<LedgerPanel key={selected.id} invoiceId={selected.id} me={me} onChanged={()=>void fetchPayments()}/>}
  </>}

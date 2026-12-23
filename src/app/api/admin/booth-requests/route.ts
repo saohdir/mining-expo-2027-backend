@@ -6,6 +6,7 @@ import {z} from "zod";
 import {Prisma} from "@prisma/client";
 import {assertAvailable, validateArea} from "@/lib/invariants";
 import {enqueueCrm} from "@/lib/crm-sync";
+import {documentSelect} from "@/lib/booth-booking";
 
 const allowed = ["NEW", "UNDER_REVIEW", "OFFERED", "ACCEPTED", "WAITING_INVOICE",
   "INVOICED", "ALLOCATION_PENDING", "CONFIRMED", "CANCELLED", "REJECTED"] as const;
@@ -40,7 +41,8 @@ export async function GET(req: NextRequest) {
           select: {status: true, versionNo: true, title: true,
             units: {select: {id: true, code: true, hall: true, areaSqm: true, status: true}}}
         },
-        invoices: {orderBy: {createdAt: "desc"}, take: 1, select: {id: true, status: true}},
+        invoices: {orderBy: {createdAt: "desc"}, take: 1, select: {id: true, number: true, status: true}},
+        documents: {where: {removedAt: null}, orderBy: {createdAt: "desc"}, select: documentSelect},
         offers: {orderBy: {revision: "desc"}, take: 1,
           select: {id: true, revision: true, offeredUnits: true, offeredUnitIds: true,
             offeredAreaSqm: true, quotedPriceMinor: true, acceptedAt: true,
@@ -70,7 +72,7 @@ export async function GET(req: NextRequest) {
 }
 
 // A booth deal agreed with the PIC (WhatsApp / WeChat) for a customer who has an account. Preferred booths may be empty only
-// with a custom size. The booking starts under review: quotation, invoice, payment check and assignment follow as before.
+// with a custom size. The booking starts under review and stays internal; the customer sees it once staff confirm it (/assign).
 const createSchema = z.object({
   accountId: z.string().uuid(), floorplanId: z.string().uuid(), preferredUnitIds: z.array(z.string().uuid()).max(6), requestedAreaSqm: z.number(),
   company: z.string().trim().min(2).max(180), picName: z.string().trim().min(2).max(120), products: z.string().trim().min(3).max(1000),
@@ -103,7 +105,7 @@ export async function POST(req: NextRequest) {
       await enqueueCrm(tx, "BOOTH_REQUEST", request.id, "created");
       return {request, duplicate: false};
     }, {isolationLevel: Prisma.TransactionIsolationLevel.Serializable});
-    return NextResponse.json({id: saved.request.id, status: saved.request.status, duplicate: saved.duplicate, message: "Booking recorded. No booth is reserved until a quotation is accepted and Operations assigns it."},
+    return NextResponse.json({id: saved.request.id, status: saved.request.status, duplicate: saved.duplicate, message: "Booking recorded. The customer sees it once it is confirmed."},
       {status: saved.duplicate ? 200 : 201, headers: {"Cache-Control": "private,no-store"}});
   } catch (e) {
     if (typeof e === "object" && e !== null && "code" in e && (e as {code?: unknown}).code === "P2034") return failure(new HttpError(409, "CONCURRENT_UPDATE", "The floorplan changed while saving. Refresh and try again."));

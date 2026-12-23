@@ -1,6 +1,6 @@
 // PRD v1.4 Slice E: categories (FR-092), unit props & geometry (FR-094/095), CSV (FR-097),
 // background metadata (FR-091), stats (FR-111), remap publish (FR-098, AT-081/082), area mismatch (FR-101).
-// Runs after business-flow.e2e.mjs (uses its published map with assignments/accepted offers).
+// Runs after business-flow.e2e.mjs (uses its published map with confirmed, held and open bookings).
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {PrismaClient} from "@prisma/client";
@@ -117,20 +117,16 @@ test("AT-081 / FR-098 remap: preview flags missing committed codes; publishing m
   S.third = third.code;
 });
 
-test("FR-101 area mismatch requires an override reason at assignment", async () => {
+test("FR-101 area mismatch requires a reason when the booking is confirmed", async () => {
   if (!S.third) return;
   const unit = await db.boothUnit.findFirst({where: {floorplanId: S.newPlanId, code: S.third}});
-  const offer = await db.boothOffer.findFirst({where: {acceptedAt: {not: null}, floorplanVersionNo: (await db.floorplan.findUnique({where: {id: S.newPlanId}})).versionNo,
-    boothRequest: {status: {in: ["ACCEPTED", "WAITING_INVOICE", "INVOICED", "ALLOCATION_PENDING"]}}}, orderBy: {createdAt: "desc"}});
-  assert.ok(offer, "accepted offer remapped to new version");
-  const inv = await db.invoice.findFirst({where: {boothRequestId: offer.boothRequestId}, include: {transfers: true}});
-  const paid = inv.transfers.filter(t => t.status === "VERIFIED").reduce((a, t) => a + t.amountMinor, 0n);
-  if (inv.totalMinor > paid) ok(await R.FINANCE.post(`/api/admin/invoices/${inv.id}/verify-transfer`, {amountMinor: String(inv.totalMinor - paid), bankReference: "AREA-" + run, transferredAt: new Date().toISOString(), bankVerified: true, reason: "E2E settle for area test"}), 200, "settle");
-  const a1 = await R.OPERATIONS.post(`/api/admin/booth-requests/${offer.boothRequestId}/assign`, {reason: "E2E assign after remap"});
+  const booking = await db.boothRequest.findFirst({where: {floorplanId: S.newPlanId, status: "UNDER_REVIEW", preferredUnitIds: {array_contains: [unit.id]}}});
+  assert.ok(booking, "open booking moved to the new version");
+  const a1 = await R.OPERATIONS.post(`/api/admin/booth-requests/${booking.id}/assign`, {reason: "E2E confirm after remap"});
   ok(a1, 409, "mismatch"); assert.equal(a1.body.error, "AREA_MISMATCH");
-  ok(await R.OPERATIONS.post(`/api/admin/booth-requests/${offer.boothRequestId}/assign`, {reason: "E2E assign after remap", areaOverrideReason: "Customer agreed to the larger corner unit at the same price"}), 200, "override");
+  ok(await R.OPERATIONS.post(`/api/admin/booth-requests/${booking.id}/assign`, {reason: "E2E confirm after remap", areaOverrideReason: "Customer agreed to the larger corner unit at the same price"}), 200, "override");
   assert.equal((await db.boothUnit.findUnique({where: {id: unit.id}})).status, "OCCUPIED");
-  assert.equal(await db.auditLog.count({where: {action: "BOOTH_AREA_OVERRIDE", resourceId: offer.boothRequestId}}), 1);
+  assert.equal(await db.auditLog.count({where: {action: "BOOTH_AREA_OVERRIDE", resourceId: booking.id}}), 1);
 });
 
 test("FR-091 background details are optional; public API hides internal notes", async () => {

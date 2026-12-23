@@ -8,7 +8,7 @@ import {publicDisplay} from "@/lib/floorplan-public";
  * Several floors can be live; only ACTIVE ones are listed in `floors`, `?floor=<id>` selects one (default: the first).
  * Booked booths (owner setting "Public floor plan display"): "names" shows RESERVED/OCCUPIED with the company — the
  * exhibitor's consented public name, or the company an admin entered — and "status" reports every booked or blocked booth
- * only as UNAVAILABLE without names. Available booths carry their category colour. */
+ * only as UNAVAILABLE without names; "hidden" reports every booth as HIDDEN, so availability cannot be read here. Available booths carry their category colour. */
 export async function GET(req: NextRequest) {
   try {
     const eventCode = req.nextUrl.searchParams.get("event") || activeEventCode();
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
       units: plan.units.map(({assignments, boothCategory, occupantCompany, approvedPublicName, ...u}) => {
         const booked = u.status === "RESERVED" || u.status === "OCCUPIED";
         const name = display === "names" && booked ? (assignments.length ? approvedPublicName : null) || occupantCompany || null : null;
-        return {...u, status: display === "status" && u.status !== "AVAILABLE" ? "UNAVAILABLE" : u.status,
+        return {...u, status: display === "hidden" ? "HIDDEN" : display === "status" && u.status !== "AVAILABLE" ? "UNAVAILABLE" : u.status,
           areaSqm: u.areaSqm.toString(), lengthM: u.lengthM?.toString() ?? null, widthM: u.widthM?.toString() ?? null,
           categoryName: boothCategory?.name ?? u.category, categoryColor: boothCategory?.colorHex ?? null, categoryPattern: boothCategory?.pattern ?? null, approvedPublicName: name};
       })}, {headers: cache});

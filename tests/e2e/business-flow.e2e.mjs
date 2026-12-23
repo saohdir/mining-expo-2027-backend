@@ -1,10 +1,14 @@
-// PRD v1.4 S2 critical commercial flow (API level, real PostgreSQL).
-// Customer Registration → Booth Booking recorded by the PIC/Sales → Quotation → Acceptance → Manual Invoice
-// → Finance Verification → Operations Assignment, with negative scenarios.
+// Critical commercial flow (API level, real PostgreSQL), as decided on 23 Dec 2026.
+// Registration → booth deal agreed with the PIC, recorded by Sales → Operations confirms it → the customer sees the booth and
+// downloads the contract and invoice staff added. Invoices of the former booth flow stay readable and payable.
 // Requires a running app with a DISPOSABLE database: see docs/S1_S2_TEST_REPORT.md.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {adminLogin, customerSignup, recordBooth, Client} from "./lib.mjs";
+import {PrismaClient} from "@prisma/client";
+import {adminLogin, customerSignup, recordBooth, legacyInvoice, Client, PDF} from "./lib.mjs";
+
+const db = new PrismaClient();
+test.after(() => db.$disconnect());
 
 const run = Date.now().toString(36);
 const R = {};          // admin clients by role
@@ -70,28 +74,25 @@ test("booth deal recorded by staff for a customer account (not a reservation); c
   ok(await new Client("anon").post("/api/customer/booth-requests", body), 401, "anonymous booth request");
 });
 
-test("sales: review and quotation revisions; quotation does not lock booth", async () => {
-  const [u1, u2] = S.units;
-  ok(await R.FINANCE.post(`/api/admin/booth-requests/${S.requestId}/offer`, {offeredUnitIds: [u1.id], quotedPriceMinor: "10000000", reason: "finance should not quote"}), 403, "finance quote");
-  const o1 = await R.SALES.post(`/api/admin/booth-requests/${S.requestId}/offer`, {offeredUnitIds: [u1.id], quotedPriceMinor: "10000000", reason: "E2E first quotation"});
-  ok(o1, 201, "offer rev1");
-  const o2 = await R.SALES.post(`/api/admin/booth-requests/${S.requestId}/offer`, {offeredUnitIds: [u1.id, u2.id], quotedPriceMinor: "20000000", reason: "E2E revised quotation"});
-  ok(o2, 201, "offer rev2");
-  S.offer1 = o1.body.offer?.id ?? o1.body.id; S.offer2 = o2.body.offer?.id ?? o2.body.id;
-  assert.ok(S.offer1 && S.offer2, "offer ids " + JSON.stringify(o2.body));
-  const pubView = await new Client("anon").get("/api/public/floorplan");
-  for (const u of [u1, u2]) assert.equal(pubView.body.units.find(x => x.id === u.id)?.status, "AVAILABLE", "offer must not lock " + u.code);
-  ok(await R.SALES.post(`/api/admin/booth-requests/${S.requestId}/status`, {status: "WAITING_INVOICE", reason: "skip acceptance attempt"}), 409, "cannot skip customer acceptance");
+test("the former online quotation is gone; a recorded booking stays internal until it is confirmed", async () => {
+  assert.equal((await R.SALES.post(`/api/admin/booth-requests/${S.requestId}/offer`, {offeredUnitIds: [S.units[0].id], quotedPriceMinor: "10000000", reason: "removed endpoint"})).status, 404);
+  assert.equal((await S.cust.post(`/api/customer/booth-requests/${S.requestId}/accept`, {offerId: S.requestId})).status, 404);
+  assert.equal((await R.FINANCE.get("/api/admin/invoice-charges")).status, 404, "no tax and fee settings");
+  const me = await S.cust.get("/api/customer/me"); S.accountId = me.body.id;
+  assert.equal(me.body.requests.length, 0, "not on the customer's page yet");
+  ok(await S.cust.post("/api/customer/manual-payment-request", {boothRequestId: S.requestId}), 403, "booth invoices are not requested online");
+  ok(await R.SALES.post(`/api/admin/booth-requests/${S.requestId}/status`, {status: "CONFIRMED", reason: "skip the booths"}), 400, "confirmation always goes with booths");
 });
 
-test("customer: only the latest quotation of their own request can be accepted", async () => {
-  const stale = await S.cust.post(`/api/customer/booth-requests/${S.requestId}/accept`, {offerId: S.offer1});
-  assert.equal(stale.status, 409, "stale offer → 409, got " + stale.status);
-  const foreign = await S.other.post(`/api/customer/booth-requests/${S.requestId}/accept`, {offerId: S.offer2});
-  assert.ok([403, 404].includes(foreign.status), "other customer accept → 403/404, got " + foreign.status);
-  ok(await S.cust.post(`/api/customer/booth-requests/${S.requestId}/accept`, {offerId: S.offer2}), 200, "accept latest");
-  const again = await S.cust.post(`/api/customer/booth-requests/${S.requestId}/accept`, {offerId: S.offer2});
-  assert.ok([200, 409].includes(again.status), "double accept is idempotent or conflict, got " + again.status);
+test("contract and invoice files: staff add them, checked by content, invisible to the customer until confirmation", async () => {
+  const path = `/api/admin/booth-requests/${S.requestId}/documents`;
+  ok(await R.VIEWER.form(path, {kind: "CONTRACT", title: "Contract"}, {}), 403, "viewer cannot add"); ok(await S.cust.form(path, {kind: "CONTRACT", title: "Contract"}, {}), 401, "customer cannot add");
+  ok(await R.SALES.form(path, {kind: "CONTRACT", title: "Contract"}, {bytes: Buffer.from("<script>1</script>")}), 415, "not really a PDF");
+  ok(await R.SALES.form(path, {kind: "CONTRACT", title: "Contract"}), 400, "file required"); ok(await R.SALES.form(path, {kind: "SECRET", title: "Contract"}, {}), 400, "unknown kind");
+  const d = await R.SALES.form(path, {kind: "CONTRACT", title: "Booth contract"}, {name: "Kontrak PT Uji Coba 合同.pdf"}); ok(d, 201, "add contract"); S.contract = d.body.document;
+  assert.ok(!("fileKey" in S.contract), "storage key stays internal");
+  assert.equal((await R.FINANCE.get(path)).body.documents.length, 1);
+  ok(await S.cust.get("/api/customer/booth-documents/" + S.contract.id), 404, "not before the booking is confirmed");
 });
 
 test("temporary holds: Operations only, 1-168h, one active hold per unit, release", async () => {
@@ -111,47 +112,94 @@ test("temporary holds: Operations only, 1-168h, one active hold per unit, releas
   assert.equal(after.body.units.find(x => x.id === S.units[0].id)?.status, "AVAILABLE", "released unit AVAILABLE");
 });
 
-test("assignment before verified payment is refused", async () => {
-  ok(await R.OPERATIONS.post(`/api/admin/booth-requests/${S.requestId}/assign`, {reason: "E2E premature assign"}), 409, "assign before payment");
+test("confirming the deal: Operations only, chosen booths, no payment needed, no double booking", async () => {
+  const path = `/api/admin/booth-requests/${S.requestId}/assign`, unitIds = [S.units[0].id, S.units[1].id];
+  ok(await R.FINANCE.post(path, {reason: "finance confirm attempt", unitIds}), 403, "finance"); ok(await R.SALES.post(path, {reason: "sales confirm attempt", unitIds}), 403, "sales");
+  const small = await R.OPERATIONS.post(path, {reason: "E2E only one booth"}); ok(small, 409, "9 m² of 18 m²"); assert.equal(small.body.error, "AREA_MISMATCH");
+  ok(await R.OPERATIONS.post(path, {reason: "E2E deal agreed", unitIds: [unitIds[0], "00000000-0000-4000-8000-000000000000"]}), 409, "unknown booth");
+  ok(await R.OPERATIONS.post(path, {reason: "E2E deal agreed by WhatsApp", unitIds}), 200, "confirm");
+  ok(await R.OPERATIONS.post(path, {reason: "E2E repeated confirmation", unitIds}), 409, "second confirmation");
+  const pubView = await new Client("anon").get("/api/public/floorplan");
+  for (const u of S.units.slice(0, 2)) assert.equal(pubView.body.units.find(x => x.id === u.id)?.status, "OCCUPIED", "unit occupied");
+  const r = await recordBooth(R.SALES, S.other, {floorplanId: S.plan.id, preferredUnitIds: [unitIds[0]], requestedAreaSqm: 9, company: "PT Lain"});
+  assert.equal(r.status, 409, "occupied unit → 409, got " + r.status);
 });
 
-test("manual invoice: draft by Sales, issue by Finance only, must equal accepted quote", async () => {
-  const me = await S.cust.get("/api/customer/me"); S.accountId = me.body.id;
-  const wrong = await R.SALES.post("/api/admin/invoices", {accountId: S.accountId, boothRequestId: S.requestId, items: [{description: "Booth space", quantity: 1, unitPriceMinor: "15000000"}]});
-  ok(wrong, 409, "invoice ≠ accepted quote");
-  const d = await R.SALES.post("/api/admin/invoices", {accountId: S.accountId, boothRequestId: S.requestId, items: [{description: "Booth space 2 units", quantity: 1, unitPriceMinor: "20000000"}], minimumDpMinor: "5000000"});
-  ok(d, 201, "draft invoice");
-  S.invoice = d.body.id;
-  ok(await R.OPERATIONS.post("/api/admin/invoices", {accountId: S.accountId, items: [{description: "x", quantity: 1, unitPriceMinor: "1"}]}), 403, "operations cannot draft invoice");
-  ok(await R.SALES.post(`/api/admin/invoices/${S.invoice}/issue`, {}), 403, "sales cannot issue");
-  ok(await R.FINANCE.post(`/api/admin/invoices/${S.invoice}/issue`, {}), 200, "finance issues");
+test("the customer sees the confirmed booth and downloads its documents; nobody else can", async () => {
+  const mine = (await S.cust.get("/api/customer/me")).body.requests;
+  assert.equal(mine.length, 1); assert.equal(mine[0].status, "CONFIRMED"); assert.equal(mine[0].company, "PT Uji Coba");
+  assert.deepEqual(mine[0].assignments.map(a => a.boothUnit.id).sort(), [S.units[0].id, S.units[1].id].sort()); assert.deepEqual(mine[0].documents.map(d => d.title), ["Booth contract"]);
+  const doc = "/api/customer/booth-documents/", get = await S.cust.get(doc + S.contract.id); ok(get, 200, "download");
+  assert.equal(get.body, PDF.toString()); assert.match(get.headers.get("content-disposition"), /^attachment; filename="Kontrak PT Uji Coba _\.pdf"; filename\*=UTF-8''Kontrak%20PT%20Uji%20Coba%20%E5%90%88%E5%90%8C\.pdf$/);
+  ok(await S.other.get(doc + S.contract.id), 404, "other customer"); ok(await new Client("anon").get(doc + S.contract.id), 401, "anonymous");
+  const path = `/api/admin/booth-requests/${S.requestId}/documents`;
+  const inv = await R.FINANCE.form(path, {kind: "INVOICE", title: "Booth invoice"}, {}); ok(inv, 201, "add invoice");
+  assert.equal(await db.notificationOutbox.count({where: {topic: "BOOTH_DOCUMENT_ADDED", payload: {path: ["boothRequestId"], equals: S.requestId}}}), 1, "customer is told about files added later");
+  ok(await S.cust.get(doc + inv.body.document.id), 200, "download invoice");
+  ok(await R.FINANCE.del(`${path}/${inv.body.document.id}`, {reason: "Wrong file uploaded"}), 200, "remove"); ok(await S.cust.get(doc + inv.body.document.id), 404, "removed file");
+  assert.equal((await S.cust.get("/api/customer/me")).body.requests[0].documents.length, 1);
+  ok(await R.SALES.get(`${path}/${S.contract.id}`), 200, "staff download");
+});
+
+test("taking the booths back clears the customer's page; the booking can be confirmed again", async () => {
+  const path = `/api/admin/booth-requests/${S.requestId}/assign`, unitIds = [S.units[0].id, S.units[1].id];
+  ok(await R.SALES.del(path, {reason: "sales attempt here"}), 403, "sales"); const back = await R.OPERATIONS.del(path, {reason: "Wrong booths recorded"}); ok(back, 200, "take back"); assert.equal(back.body.releasedUnits, 2);
+  assert.equal((await S.cust.get("/api/customer/me")).body.requests.length, 0); ok(await S.cust.get("/api/customer/booth-documents/" + S.contract.id), 404, "documents hidden again");
+  const pubView = await new Client("anon").get("/api/public/floorplan");
+  for (const id of unitIds) assert.equal(pubView.body.units.find(x => x.id === id)?.status, "AVAILABLE");
+  ok(await R.OPERATIONS.del(path, {reason: "Nothing left to take back"}), 409, "only confirmed bookings");
+  ok(await R.OPERATIONS.post(path, {reason: "E2E confirmed after correction", unitIds}), 200, "confirm again");
+});
+
+test("an invoice of the former booth flow stays readable and payable; only Finance verifies", async () => {
+  S.invoice = (await legacyInvoice(db, {accountId: S.accountId, boothRequestId: S.requestId, amount: 20000000, minimumDp: 5000000})).id;
   ok(await R.SALES.post(`/api/admin/invoices/${S.invoice}/send`, {channel: "EMAIL", reason: "E2E send invoice"}), 200, "send invoice");
-  const list = await S.cust.get("/api/customer/invoices");
-  ok(list, 200, "customer invoices");
-  const pdf = await S.cust.get(`/api/customer/invoices/${S.invoice}/pdf`);
-  ok(pdf, 200, "own invoice pdf");
+  ok(await S.cust.get(`/api/customer/invoices/${S.invoice}/pdf`), 200, "own invoice pdf");
   const foreignPdf = await S.other.get(`/api/customer/invoices/${S.invoice}/pdf`);
   assert.ok([403, 404].includes(foreignPdf.status), "other customer pdf → 403/404, got " + foreignPdf.status);
+  const pay = (amount, ref) => ({amountMinor: amount, bankReference: ref, transferredAt: new Date().toISOString(), bankVerified: true, reason: "E2E bank statement matched"}), url = `/api/admin/invoices/${S.invoice}/verify-transfer`;
+  ok(await R.SALES.post(url, pay("5000000", "REF-S-" + run)), 403, "sales verify");
+  ok(await R.OPERATIONS.post(url, pay("5000000", "REF-O-" + run)), 403, "ops verify");
+  ok(await R.FINANCE.post(url, pay("5000000", "REF-DP-" + run)), 200, "verify DP");
+  const dupRef = await R.FINANCE.post(url, pay("5000000", "REF-DP-" + run));
+  assert.equal(dupRef.status, 409, "duplicate bank reference → 409, got " + dupRef.status);
+  const over = await R.FINANCE.post(url, pay("99000000", "REF-OVER-" + run));
+  assert.equal(over.status, 409, "overpayment refused, got " + over.status); assert.equal(over.body.error, "AMOUNT_EXCEEDS_OUTSTANDING");
+  ok(await R.FINANCE.post(url, pay("15000000", "REF-FULL-" + run)), 200, "verify remaining");
+  assert.equal((await S.cust.get("/api/customer/invoices")).body.invoices.find(x => x.id === S.invoice).status, "PAID", "invoice PAID");
 });
 
-test("finance verification: only Finance, DP is partial, full payment does not auto-assign", async () => {
-  const pay = (amount, ref) => ({amountMinor: amount, bankReference: ref, transferredAt: new Date().toISOString(), bankVerified: true, reason: "E2E bank statement matched"});
-  ok(await R.SALES.post(`/api/admin/invoices/${S.invoice}/verify-transfer`, pay("5000000", "REF-S-" + run)), 403, "sales verify");
-  ok(await R.OPERATIONS.post(`/api/admin/invoices/${S.invoice}/verify-transfer`, pay("5000000", "REF-O-" + run)), 403, "ops verify");
-  const dp = await R.FINANCE.post(`/api/admin/invoices/${S.invoice}/verify-transfer`, pay("5000000", "REF-DP-" + run));
-  ok(dp, 200, "verify DP");
-  const dupRef = await R.FINANCE.post(`/api/admin/invoices/${S.invoice}/verify-transfer`, pay("5000000", "REF-DP-" + run));
-  assert.equal(dupRef.status, 409, "duplicate bank reference → 409, got " + dupRef.status);
-  ok(await R.OPERATIONS.post(`/api/admin/booth-requests/${S.requestId}/assign`, {reason: "E2E assign after DP only"}), 409, "assign on DP when flag disabled");
-  const over = await R.FINANCE.post(`/api/admin/invoices/${S.invoice}/verify-transfer`, pay("99000000", "REF-OVER-" + run));
-  assert.equal(over.status, 409, "overpayment refused, got " + over.status);
-  assert.equal(over.body.error, "AMOUNT_EXCEEDS_OUTSTANDING");
-  ok(await R.FINANCE.post(`/api/admin/invoices/${S.invoice}/verify-transfer`, pay("15000000", "REF-FULL-" + run)), 200, "verify remaining");
-  const inv = (await S.cust.get("/api/customer/invoices")).body;
-  const mine = (inv.invoices ?? inv).find(x => x.id === S.invoice);
-  assert.equal(mine.status, "PAID", "invoice PAID");
-  const pubView = await new Client("anon").get("/api/public/floorplan");
-  for (const u of S.units.slice(0, 2)) assert.equal(pubView.body.units.find(x => x.id === u.id)?.status, "AVAILABLE", "paid ≠ auto-assigned");
+test("conference invoice upload: Finance only, one open invoice per seat, download, verification confirms seat and pass", async () => {
+  const ev = await db.event.findUniqueOrThrow({where: {code: "IMDX-2027"}});
+  const conf = await db.conference.create({data: {eventId: ev.id, title: "Paid flow " + run, slug: "flow-" + run, published: true, feeMinor: 2500000n, capacity: 5}});
+  const reg = await S.other.post("/api/customer/registrations", {kind: "CONFERENCE", conferenceId: conf.id, consent: true}); ok(reg, 201, "registration");
+  ok(await S.other.post("/api/customer/manual-payment-request", {enrollmentId: reg.body.id}), 201, "customer chooses bank transfer");
+  const accountId = (await S.other.get("/api/customer/me")).body.id, url = "/api/admin/invoices", number = "INV/" + run, fields = {accountId, enrollmentId: reg.body.id, number, amountMinor: "2500000", dueAt: "2027-01-31T16:59:00.000Z"}, file = {name: "Invoice 001.pdf"};
+  for (const role of ["SALES", "OPERATIONS", "VIEWER"]) ok(await R[role].form(url, fields, file), 403, role + " cannot upload");
+  ok(await R.FINANCE.form(url, {...fields, number: "IMDX/2027/1"}, file), 400, "reserved number"); ok(await R.FINANCE.form(url, {...fields, amountMinor: "0"}, file), 400, "amount"); ok(await R.FINANCE.form(url, fields), 400, "file required");
+  ok(await R.FINANCE.form(url, {...fields, accountId: S.accountId}, file), 404, "booking of another customer");
+  const up = await R.FINANCE.form(url, fields, file); ok(up, 201, "upload"); assert.equal(up.body.status, "ISSUED");
+  const twice = await R.FINANCE.form(url, {...fields, number: number + "-B"}, file); ok(twice, 409, "one open invoice"); assert.equal(twice.body.error, "INVOICE_EXISTS");
+  assert.equal((await db.manualPaymentRequest.findFirst({where: {enrollmentId: reg.body.id}})).status, "INVOICED");
+  const seen = (await S.other.get("/api/customer/invoices")).body.invoices.find(i => i.id === up.body.id);
+  assert.equal(seen.uploaded, true); assert.equal(seen.totalMinor, "2500000", "no tax or fee is added"); assert.equal(seen.bankDetails, null);
+  const pdf = await S.other.get(`/api/customer/invoices/${up.body.id}/pdf`); ok(pdf, 200, "download"); assert.equal(pdf.body, PDF.toString()); assert.match(pdf.headers.get("content-disposition"), /Invoice 001\.pdf/);
+  ok(await S.cust.get(`/api/customer/invoices/${up.body.id}/pdf`), 404, "other customer"); ok(await R.SALES.get(`/api/admin/invoices/${up.body.id}/file`), 200, "staff download"); ok(await R.OPERATIONS.get(`/api/admin/invoices/${up.body.id}/file`), 403, "operations");
+  // A wrong invoice is replaced by a new file; no separate correction flow.
+  const swap = `/api/admin/invoices/${up.body.id}/file`, fixed = {number: number + "-R", amountMinor: "2000000", reason: "Wrong total on the first file"}, bytes = Buffer.concat([PDF, Buffer.from("% fixed\n")]);
+  ok(await R.SALES.form(swap, fixed, file, "PUT"), 403, "sales cannot replace"); ok(await R.FINANCE.form(swap, {...fixed, reason: "x"}, file, "PUT"), 400, "reason");
+  ok(await R.FINANCE.form(swap, fixed, {name: "Invoice fixed.pdf", bytes}, "PUT"), 200, "replace");
+  const now = (await S.other.get("/api/customer/invoices")).body.invoices.find(i => i.id === up.body.id); assert.equal(now.number, number + "-R"); assert.equal(now.outstandingMinor, "2000000");
+  assert.equal((await S.other.get(`/api/customer/invoices/${up.body.id}/pdf`)).body, bytes.toString(), "customer gets the new file");
+  ok(await R.FINANCE.form(swap, {...fixed, amountMinor: "2500000", reason: "Back to the listed price"}, file, "PUT"), 200, "replace again");
+  assert.equal(await db.auditLog.count({where: {action: "INVOICE_REPLACED", resourceId: up.body.id}}), 2);
+  ok(await R.FINANCE.form(`/api/admin/invoices/${S.invoice}/file`, fixed, file, "PUT"), 409, "booth invoices are documents");
+  assert.equal((await db.enrollment.findUnique({where: {id: reg.body.id}})).status, "SUBMITTED", "an invoice does not confirm the seat");
+  ok(await R.FINANCE.post(`/api/admin/invoices/${up.body.id}/verify-transfer`, {amountMinor: "2500000", bankReference: "CONF-" + run, transferredAt: new Date().toISOString(), bankVerified: true, reason: "E2E bank statement matched"}), 200, "verify");
+  assert.equal((await db.enrollment.findUnique({where: {id: reg.body.id}})).status, "CONFIRMED");
+  assert.ok((await S.other.get("/api/customer/passes")).body.passes.some(p => p.entitlement === "CONFERENCE"), "conference pass issued");
+  const paidChange = await R.FINANCE.form(swap, fixed, file, "PUT"); ok(paidChange, 409, "total is fixed once paid"); assert.equal(paidChange.body.error, "HAS_PAYMENTS");
+  const late = await R.FINANCE.form(url, {...fields, number: number + "-C"}, file); ok(late, 409, "seat already confirmed");
 });
 
 test("AT-068: one bank reference cannot be credited to a second invoice", async () => {
@@ -160,13 +208,9 @@ test("AT-068: one bank reference cannot be credited to a second invoice", async 
   const br = await recordBooth(R.SALES, S.other, {floorplanId: S.plan.id, preferredUnitIds: [u3.id], requestedAreaSqm: 9, company: "PT Lain", picName: "Test PIC", products: "Mining equipment"});
   ok(br, 201, "other booth request");
   const rid = br.body.id ?? br.body.request?.id ?? br.body.boothRequest?.id;
-  const of = await R.SALES.post(`/api/admin/booth-requests/${rid}/offer`, {offeredUnitIds: [u3.id], quotedPriceMinor: "3000000", reason: "E2E quotation other"});
-  ok(of, 201, "offer other");
-  ok(await S.other.post(`/api/customer/booth-requests/${rid}/accept`, {offerId: of.body.offer?.id ?? of.body.id}), 200, "accept other");
-  const meO = (await S.other.get("/api/customer/me")).body;
-  const d = await R.FINANCE.post("/api/admin/invoices", {accountId: meO.id, boothRequestId: rid, items: [{description: "E2E other invoice", quantity: 1, unitPriceMinor: "3000000"}]});
-  ok(d, 201, "draft other");
-  ok(await R.FINANCE.post(`/api/admin/invoices/${d.body.id}/issue`, {}), 200, "issue other");
+  // Reserved while the PIC and the customer settle the deal (used by floorplan-editor.e2e.mjs as an open, held booking).
+  ok(await R.OPERATIONS.post(`/api/admin/booth-requests/${rid}/holds`, {expiresInHours: 24, reason: "E2E hold for other"}), 201, "hold");
+  const d = {body: await legacyInvoice(db, {accountId: (await S.other.get("/api/customer/me")).body.id, boothRequestId: rid, amount: 3000000})};
   const pay = ref => ({amountMinor: "1000000", bankReference: ref, transferredAt: new Date().toISOString(), bankVerified: true, reason: "E2E bank statement matched"});
   const reused = await R.FINANCE.post(`/api/admin/invoices/${d.body.id}/verify-transfer`, pay(" ref-full-" + run + " "));
   assert.equal(reused.status, 409, "reused reference (case/space-insensitive) → 409, got " + reused.status);
@@ -177,18 +221,6 @@ test("AT-068: one bank reference cannot be credited to a second invoice", async 
   assert.deepEqual([a.status, b.status].sort(), [200, 409], "concurrent duplicate → exactly one credited, got " + a.status + "/" + b.status);
 });
 
-test("operations assignment: atomic, Operations only, no double assignment", async () => {
-  ok(await R.FINANCE.post(`/api/admin/booth-requests/${S.requestId}/assign`, {reason: "finance assign attempt"}), 403, "finance assign");
-  ok(await R.OPERATIONS.post(`/api/admin/booth-requests/${S.requestId}/assign`, {reason: "E2E assignment approved"}), 200, "assign");
-  const again = await R.OPERATIONS.post(`/api/admin/booth-requests/${S.requestId}/assign`, {reason: "E2E repeated assignment"});
-  assert.equal(again.status, 409, "second assign → 409, got " + again.status);
-  const pubView = await new Client("anon").get("/api/public/floorplan");
-  for (const u of S.units.slice(0, 2)) assert.equal(pubView.body.units.find(x => x.id === u.id)?.status, "OCCUPIED", "unit occupied");
-  // An occupied unit cannot be sold to a second customer.
-  const r = await recordBooth(R.SALES, S.other, {floorplanId: S.plan.id, preferredUnitIds: [S.units[0].id], requestedAreaSqm: 9, company: "PT Lain", picName: "Test PIC", products: "Mining equipment"});
-  assert.equal(r.status, 409, "occupied unit preference → 409, got " + r.status);
-});
-
 test("customer sees assigned booth; CMS and audit are consistent", async () => {
   const me = (await S.cust.get("/api/customer/me")).body;
   const req = me.requests.find(x => x.id === S.requestId);
@@ -197,26 +229,11 @@ test("customer sees assigned booth; CMS and audit are consistent", async () => {
   ok(adminList, 200, "admin booth list");
   const audit = await R.SUPER_ADMIN.get("/api/admin/audit");
   ok(audit, 200, "audit");
-  const actions = JSON.stringify(audit.body);
-  for (const a of ["INVOICE_DRAFT_CREATED"]) assert.ok(actions.includes(a), "audit has " + a);
+  const actions = JSON.stringify(await db.auditLog.findMany({where: {createdAt: {gt: new Date(parseInt(run, 36))}}, select: {action: true}}));
+  for (const a of ["INVOICE_ISSUED", "BOOTH_ASSIGNED", "BOOTH_RELEASED", "BOOTH_DOCUMENT_ADDED", "BOOTH_DOCUMENT_REMOVED"]) assert.ok(actions.includes(a), "audit has " + a);
   ok(await R.SALES.get("/api/admin/audit"), 403, "sales cannot read audit");
   const dash = await R.SUPER_ADMIN.get("/api/admin/dashboard");
   ok(dash, 200, "dashboard");
-});
-
-test("negative: expired quotation cannot be accepted", async () => {
-  const c = await customerSignup(`late-${run}@test.local`, "E2E Late");
-  ok(await c.patch("/api/customer/me", {fullName: "E2E Late", organization: "PT Telat"}), 200, "profile");
-  const u4 = S.units[3];
-  const br = await recordBooth(R.SALES, c, {floorplanId: S.plan.id, preferredUnitIds: [u4.id], requestedAreaSqm: 9, company: "PT Telat", picName: "Test PIC", products: "Mining equipment"});
-  ok(br, 201, "request");
-  const rid = br.body.id ?? br.body.request?.id;
-  const of = await R.SALES.post(`/api/admin/booth-requests/${rid}/offer`, {offeredUnitIds: [u4.id], quotedPriceMinor: "9000000", reason: "E2E short-lived quotation", expiresAt: new Date(Date.now() + 1500).toISOString()});
-  ok(of, 201, "offer");
-  await new Promise(r => setTimeout(r, 2000));
-  const acc = await c.post(`/api/customer/booth-requests/${rid}/accept`, {offerId: of.body.offer?.id ?? of.body.id});
-  assert.equal(acc.status, 409, "expired offer accept → 409, got " + acc.status);
-  S.lateRequest = rid;
 });
 
 test("replacing the published floorplan with open bookings is allowed and announced (remap is automatic)", async () => {

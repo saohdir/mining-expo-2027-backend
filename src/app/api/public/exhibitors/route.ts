@@ -2,9 +2,11 @@ import {NextRequest, NextResponse} from "next/server";
 import {activeEventCode} from "@/lib/active-event";
 import {db} from "@/lib/db";
 import {failure} from "@/lib/errors";
+import {publicDisplay} from "@/lib/floorplan-public";
 
 /** FR-014 / FR-110 exhibitor directory: only assignments approved for public display on the PUBLISHED
- * floorplan; booth numbers come from active assignments (single source of truth). No contact/PII. */
+ * floorplan; booth numbers come from active assignments (single source of truth). No contact/PII.
+ * Booth numbers are left out while the organizer hides booth availability. */
 export async function GET(req: NextRequest) {
   try {
     const q = (req.nextUrl.searchParams.get("q") || "").trim().toLowerCase().slice(0, 80), category = req.nextUrl.searchParams.get("category") || "";
@@ -19,7 +21,8 @@ export async function GET(req: NextRequest) {
       e.booths.push(r.boothUnit.code); if (r.boothUnit.hall) e.halls.add(r.boothUnit.hall); e.categories.add(r.boothUnit.category);
       byRequest.set(r.boothRequestId, e);
     }
-    const all = [...byRequest.values()].map(e => ({name: e.name, boothNo: e.booths.sort().join(", "), halls: [...e.halls], categories: [...e.categories]}));
+    const showBooths = await publicDisplay() !== "hidden";
+    const all = [...byRequest.values()].map(e => ({name: e.name, boothNo: showBooths ? e.booths.sort().join(", ") : "", halls: showBooths ? [...e.halls] : [], categories: [...e.categories]}));
     const exhibitors = all.filter(e => (!q || e.name.toLowerCase().includes(q) || e.boothNo.toLowerCase().includes(q)) && (!category || e.categories.includes(category)))
       .sort((a, b) => a.name.localeCompare(b.name));
     return NextResponse.json({exhibitors, categories: [...new Set(all.flatMap(e => e.categories))].sort()}, {headers: {"Cache-Control": "public, max-age=30, s-maxage=60"}});

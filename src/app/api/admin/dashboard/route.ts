@@ -129,10 +129,10 @@ export async function GET(req:NextRequest){
       actionQueue.push({type:"Manual payment request",reference:p.id.slice(0,8),label:"New manual invoice request",createdAt:p.createdAt,
         href:"/admin/workspace?section=finance",action:"Review"});
     if(["SUPER_ADMIN","SALES","OPERATIONS"].includes(role)) for(const b of boothQueue)
-      actionQueue.push({type:"Booth review",reference:b.id.slice(0,8),label:b.status==="NEW"?"New booth request":"Booth review in progress",
+      actionQueue.push({type:"Booth review",reference:b.id.slice(0,8),label:"Booth booking to confirm",
         createdAt:b.createdAt,href:"/admin/booths",action:"Review"});
     if(["SUPER_ADMIN","OPERATIONS"].includes(role)) for(const b of allocationQueue)
-      actionQueue.push({type:"Allocation review",reference:b.id.slice(0,8),label:"Check Finance approval and unit assignment",
+      actionQueue.push({type:"Booth review",reference:b.id.slice(0,8),label:"Earlier online booking to confirm",
         createdAt:b.createdAt,href:"/admin/booths",action:"Inspect"});
     actionQueue.sort((a,b)=>+a.createdAt-+b.createdAt);
     const actionItems=actionQueue.slice(0,8).map(q=>({...q,createdAt:q.createdAt.toISOString()}));

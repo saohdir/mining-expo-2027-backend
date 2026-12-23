@@ -46,11 +46,11 @@ export function LiveFloor({plan, canEdit, canBook, onChanged}: {plan: Plan; canE
   return <div className="live-floor" data-testid="live-floor">
     <div className="live-floor-head">
       <div><span className={"floor-badge " + (plan.active ? "on" : "off")}>{plan.active ? "Active — visible to customers" : "Inactive — hidden from customers"}</span>
-        <p className="micro">Inactive floors are hidden on the website and in the customer portal; existing bookings, quotations and invoices on them stay valid.</p></div>
+        <p className="micro">Inactive floors are hidden on the website and in the customer portal; existing bookings and invoices on them stay valid.</p></div>
       {canEdit && <div className="live-floor-toggle">
         <button type="button" className={plan.active ? "ghost" : ""} disabled={busy} onClick={() => void run(plan.active
           ? {title: `Set ${plan.title} inactive?`, tone: "danger", confirmLabel: "Yes, set inactive", changes: ["The floor is hidden on the website floorplan and in the customer portal."],
-              impact: ["Customers can no longer choose booths on this floor.", `${summary ? summary.booked + " booked/reserved booth(s)" : "Existing bookings"}, quotations and invoices on it stay valid and manageable in the CMS.`, "You can set it active again at any time."]}
+              impact: ["Customers can no longer choose booths on this floor.", `${summary ? summary.booked + " booked/reserved booth(s)" : "Existing bookings"} and invoices on it stay valid and manageable in the CMS.`, "You can set it active again at any time."]}
           : {title: `Set ${plan.title} active?`, tone: "info", confirmLabel: "Yes, set active", changes: ["The floor appears on the website floorplan and in the customer portal."], impact: ["Customers can request available booths on this floor."]},
           async why => { await api("/api/admin/floorplans/" + plan.id + "/activation", "POST", {active: !plan.active, reason: why}); return plan.active ? "Floor deactivated." : "Floor activated."; })}>
           {plan.active ? "Set inactive" : "Set active"}</button></div>}
@@ -91,7 +91,7 @@ export function LiveFloor({plan, canEdit, canBook, onChanged}: {plan: Plan; canE
             <div className="seg" role="radiogroup" aria-label="Booking state">{(["OCCUPIED", "RESERVED"] as const).map(s => <label key={s} className="consent"><input type="radio" checked={st === s} onChange={() => setSt(s)} /> {s === "OCCUPIED" ? "Booked (final)" : "Reserved (tentative)"}</label>)}</div>
             <div className="cms-row-actions">
               <button type="button" disabled={busy || company.trim().length < 2} onClick={() => void run({title: `Mark ${cur.code} as ${st === "OCCUPIED" ? "booked" : "reserved"} by ${company.trim()}?`, tone: "warning", confirmLabel: "Yes, save",
-                changes: [`${cur.code} shows ${company.trim()} on the live floor (${st === "OCCUPIED" ? "booked, final" : "reserved, tentative"}).`], impact: ["The booth is no longer available to customers in the portal.", "No invoice or quotation is created; this records a deal made outside the portal."]},
+                changes: [`${cur.code} shows ${company.trim()} on the live floor (${st === "OCCUPIED" ? "booked, final" : "reserved, tentative"}).`], impact: ["The booth is no longer available to customers in the portal.", "No customer account is linked; this records a deal made outside the portal."]},
                 async why => { await api(`/api/admin/floorplans/${plan.id}/units/${cur.unitId}/occupant`, "PUT", {company: company.trim(), contact: contact.trim() || null, status: st, reason: why}); return cur.code + " booked by " + company.trim() + "."; })}>Save booked by</button>
               {cur.occupant?.source === "MANUAL" && <button type="button" className="ghost" disabled={busy} onClick={() => void run({title: `Clear the manual booking on ${cur.code}?`, tone: "warning", confirmLabel: "Yes, make available",
                 changes: [`${cur.occupant?.company || "The company"} is removed from ${cur.code}.`], impact: ["The booth becomes available to customers in the portal again."]},
@@ -104,9 +104,9 @@ export function LiveFloor({plan, canEdit, canBook, onChanged}: {plan: Plan; canE
             <div className="cms-row-actions">
               <button type="button" disabled={busy || !(Number(keep) >= 1 && Number(keep) <= cur.areaSqm - 1)} onClick={() => void run({title: `Split ${cur.code}?`, tone: "warning", confirmLabel: "Yes, split booth",
                 changes: [`${cur.code}: ${cur.areaSqm} m² → ${Number(keep)} m² (keeps its bookings).`, `New available booth: ${Math.round((cur.areaSqm - Number(keep)) * 10) / 10} m².`],
-                impact: ["Quotations sent for the old size may need a new quotation.", "You can merge the two booths back later."]}, async why => {
+                impact: ["You can merge the two booths back later."]}, async why => {
                 const r = await api(`/api/admin/floorplans/${plan.id}/units/${cur.unitId}/split`, "POST", {keepAreaSqm: Number(keep), reason: why});
-                return `${r.keep.code} is now ${r.keep.areaSqm} m²; ${r.rest.code} (${r.rest.areaSqm} m²) is available.` + (r.quotationsToReview.length ? " Review " + r.quotationsToReview.length + " quotation(s) sent for the old size." : ""); })}>Split booth</button>
+                return `${r.keep.code} is now ${r.keep.areaSqm} m²; ${r.rest.code} (${r.rest.areaSqm} m²) is available.`; })}>Split booth</button>
               {pair && <button type="button" className="ghost" disabled={busy} onClick={() => void run({title: `Merge ${cur.code} with ${pair.code}?`, tone: "warning", confirmLabel: "Yes, merge",
                 changes: [`${cur.code} and ${pair.code} become one booth again.`], impact: ["Only possible when the split-off part has no booking; otherwise the server refuses it."]},
                 async why => { const r = await api(`/api/admin/floorplans/${plan.id}/units/${cur.unitId}/merge`, "POST", {withUnitId: pair.unitId, reason: why}); return `${r.unit.code} merged back to ${r.unit.areaSqm} m².`; })}>Merge with {pair.code}</button>}

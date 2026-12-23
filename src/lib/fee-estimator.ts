@@ -1,7 +1,7 @@
 import {z} from "zod";
 
 /** FR-159 (P2): transparent booth fee ESTIMATE from organizer-approved tariffs. It is informational only:
- * nothing is reserved, priced or committed — the binding price is always the organizer's versioned quotation. */
+ * nothing is reserved, priced or committed — the binding price is always agreed with the exhibition PIC. */
 export const ESTIMATOR_KEY = "estimator.tariffs";
 const minor = z.string().regex(/^\d{1,15}$/);
 export const tariffSchema = z.object({
@@ -13,7 +13,7 @@ export const tariffSchema = z.object({
   approvedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 }).strict();
 export type Tariffs = z.infer<typeof tariffSchema>;
-export const DISCLAIMER = "Estimate only. Not a quotation, reservation or invoice. Final price and allocation are confirmed by the organizer in a written quotation.";
+export const DISCLAIMER = "Estimate only. Not a quotation, reservation or invoice. Final price and allocation are confirmed by the organizer in writing.";
 
 /** Area is rounded up to 0.5 m²; category minimum area applies; matching fixed package (smallest that fits) is offered as an alternative. */
 export function estimate(t: Tariffs, areaSqm: number, categoryName: string) {

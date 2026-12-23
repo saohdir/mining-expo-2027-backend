@@ -3,7 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {PrismaClient} from "@prisma/client";
-import {adminLogin, customerSignup, customerLogin, Client, lastOtp} from "./lib.mjs";
+import {adminLogin, customerSignup, customerLogin, Client, lastOtp, uploadInvoice} from "./lib.mjs";
 
 const db = new PrismaClient();
 const run = Date.now().toString(36);
@@ -62,8 +62,8 @@ test("AT-062/066/058: one account, visitor + paid conference; manual payment req
   const passesBefore = (await S.cust.get("/api/customer/passes")).body.passes.map(p => p.entitlement);
   assert.deepEqual(passesBefore, ["EXPO_ENTRY"], "no conference pass while unpaid");
   const me = (await S.cust.get("/api/customer/me")).body;
-  const d = await R.FINANCE.post("/api/admin/invoices", {accountId: me.id, enrollmentId: reg.body.id, items: [{description: "Seat", quantity: 1, unitPriceMinor: "2500000"}]});
-  ok(d, 201, "draft"); ok(await R.FINANCE.post(`/api/admin/invoices/${d.body.id}/issue`, {}), 200, "issue");
+  const d = await uploadInvoice(R.FINANCE, {accountId: me.id, enrollmentId: reg.body.id, amountMinor: 2500000});
+  ok(d, 201, "invoice uploaded");
   const pay = (a, ref) => ({amountMinor: a, bankReference: ref, transferredAt: new Date().toISOString(), bankVerified: true, reason: "E2E bank statement matched"});
   ok(await R.FINANCE.post(`/api/admin/invoices/${d.body.id}/verify-transfer`, pay("1000000", "ACC-DP-" + run)), 200, "DP");
   assert.equal((await db.enrollment.findUnique({where: {id: reg.body.id}})).status, "SUBMITTED", "DP does not confirm conference");
@@ -78,6 +78,6 @@ test("AT-062/066/058: one account, visitor + paid conference; manual payment req
   const types = (await S.cust.get("/api/customer/me")).body.enrollments.map(e => e.type).sort();
   assert.deepEqual(types, ["CONFERENCE", "VISITOR"], "one account holds several enrollment types");
   const tl = (await S.cust.get("/api/customer/timeline")).body.events.map(e => e.label);
-  for (const l of ["Account verified", "Contact details changed", "Payment verified by Finance", "Payment record corrected"]) assert.ok(tl.includes(l), "timeline " + l);
+  for (const l of ["Account verified", "Contact details changed", "Payment verified by Finance", "Payment verification undone"]) assert.ok(tl.includes(l), "timeline " + l);
   assert.ok(!JSON.stringify((await S.cust.get("/api/customer/timeline")).body).match(/adminId|reason|@test\.local/), "timeline hides staff ids, reasons, emails");
 });

@@ -5,13 +5,15 @@ import {BoothLegend, BoothShape, STATUS_LABEL as LABEL} from "./BoothMap";
 
 type Unit = {id: string; code: string; category: string; hall: string | null; zone: string | null; x: number; y: number; w: number; h: number; rotation?: number;
   areaSqm: string; lengthM: string | null; widthM: string | null; dimensionLabel: string | null; status: string; approvedPublicName: string | null; categoryColor: string | null; categoryName?: string | null};
-type Plan = {state: "PUBLISHED" | "COMING_SOON"; id?: string; floors?: {id: string; title: string; version: number}[]; version?: number; title?: string; backgroundUrl?: string | null; backgroundAlt?: string | null; canvas?: {width: number; height: number}; categories?: {name: string; colorHex: string | null}[]; display?: "names" | "status"; units: Unit[]};
+type Plan = {state: "PUBLISHED" | "COMING_SOON"; id?: string; floors?: {id: string; title: string; version: number}[]; version?: number; title?: string; backgroundUrl?: string | null; backgroundAlt?: string | null; canvas?: {width: number; height: number}; categories?: {name: string; colorHex: string | null}[]; display?: "names" | "status" | "hidden"; units: Unit[]};
 const who = (u: Unit) => u.approvedPublicName ? (u.status === "RESERVED" ? "Reserved by " : "Occupied by ") + u.approvedPublicName : LABEL[u.status] || u.status;
+/** Booths a visitor may ask the PIC about: available ones, or any booth while the organizer hides availability. */
+const canAsk = (u: Unit) => u.status === "AVAILABLE" || u.status === "HIDDEN";
 const size = (u: Unit) => u.lengthM && u.widthM ? `${u.lengthM} by ${u.widthM} metres` : (u.dimensionLabel || "");
-export const accessibleName = (u: Unit) => [u.code, size(u), u.areaSqm + " square metres", u.status === "AVAILABLE" && u.categoryName ? "available, " + u.categoryName : who(u)].filter(Boolean).join(", ");
+export const accessibleName = (u: Unit) => [u.code, size(u), u.areaSqm + " square metres", u.status === "HIDDEN" ? u.categoryName : u.status === "AVAILABLE" && u.categoryName ? "available, " + u.categoryName : who(u)].filter(Boolean).join(", ");
 
 /** Public, read-only published map (FR-015/104/105/106/108/109, AT-091/092). Selecting an
- * AVAILABLE unit asks visitors to sign in or register and then shows the exhibition PIC contact; ?floor=&booth= reopens the
+ * available unit (or any unit while availability is hidden) asks visitors to sign in or register and then shows the exhibition PIC contact; ?floor=&booth= reopens the
  * booth they chose. Booths are not requested or reserved online. */
 export function FloorplanViewer() {
   const [plan, setPlan] = useState<Plan | null>(null), [err, setErr] = useState("");
@@ -40,18 +42,19 @@ export function FloorplanViewer() {
   const clampPan = (p: {x: number; y: number}) => ({x: Math.max(0, Math.min(plan.canvas!.width - vb.w, p.x)), y: Math.max(0, Math.min(plan.canvas!.height - vb.h, p.y))});
   const setZ = (z: number) => { const nz = Math.max(1, Math.min(6, Math.round(z * 10) / 10)); setZoom(nz); setPan(p => ({x: Math.min(p.x, plan.canvas!.width - plan.canvas!.width / nz), y: Math.min(p.y, plan.canvas!.height - plan.canvas!.height / nz)})); };
   const move = (dx: number, dy: number) => setPan(p => clampPan({x: p.x + dx * vb.w * 0.2, y: p.y + dy * vb.h * 0.2}));
-  const noneAvailable = !plan.units.some(u => u.status === "AVAILABLE");
+  const hidden = plan.display === "hidden";
+  const noneAvailable = !hidden && !plan.units.some(u => u.status === "AVAILABLE");
   return <section className="floorplan-viewer" aria-label={"Published floorplan " + (plan.title || "")}>
     {(plan.floors?.length || 0) > 1 && <div className="seg floor-switch" role="group" aria-label="Floor">{plan.floors!.map(f => <button type="button" key={f.id} aria-pressed={f.id === plan.id} className={f.id === plan.id ? "chosen" : "ghost"} onClick={() => setFloor(f.id)}>{f.title}</button>)}</div>}
     <div className="floorplan-toolbar" role="toolbar" aria-label="Floorplan filters and view">
-      <label>Search booth or exhibitor<input type="search" value={q} onChange={e => setQ(e.target.value)} /></label>
+      <label>{plan.display === "names" ? "Search booth or exhibitor" : "Search booth"}<input type="search" value={q} onChange={e => setQ(e.target.value)} /></label>
       {halls.length > 0 && <label>Hall<select value={hall} onChange={e => setHall(e.target.value)}><option value="">All halls</option>{halls.map(h => <option key={h}>{h}</option>)}</select></label>}
       {zones.length > 0 && <label>Zone<select value={zone} onChange={e => setZone(e.target.value)}><option value="">All zones</option>{zones.map(z => <option key={z}>{z}</option>)}</select></label>}
-      <label className="consent"><input type="checkbox" checked={onlyAvailable} onChange={e => setOnlyAvailable(e.target.checked)} /> Available only</label>
+      {!hidden && <label className="consent"><input type="checkbox" checked={onlyAvailable} onChange={e => setOnlyAvailable(e.target.checked)} /> Available only</label>}
       <button type="button" aria-pressed={view === "list"} onClick={() => setView(v => v === "map" ? "list" : "map")}>{view === "map" ? "Show list view" : "Show map view"}</button>
     </div>
     {noneAvailable && <p role="status" className="warning">No booth is currently available on the published map. You may still contact the exhibition PIC.</p>}
-    <BoothLegend categories={plan.categories} units={plan.units} display={plan.display} note="Select an available booth to contact the exhibition PIC. Availability can change until the organizer confirms a booking." />
+    <BoothLegend categories={plan.categories} units={plan.units} display={plan.display} note={hidden ? "Select a booth to ask the exhibition PIC about it." : "Select an available booth to contact the exhibition PIC. Availability can change until the organizer confirms a booking."} />
     {view === "map" ? <>
       <div className="cms-row-actions" role="group" aria-label="Zoom and pan">
         <button type="button" onClick={() => setZ(zoom + 0.5)} aria-label="Zoom in">+</button><button type="button" onClick={() => setZ(zoom - 0.5)} aria-label="Zoom out">−</button>
@@ -71,14 +74,14 @@ export function FloorplanViewer() {
           {units.map(u => <BoothShape key={u.id} u={u} label={accessibleName(u)} focused={focus?.id === u.id} onActivate={() => setFocus(u)} />)}
         </svg>
       </div>
-    </> : <div className="table-scroll" role="region" aria-label="Booth list" tabIndex={0}><table className="cms-table"><caption>Booths ({units.length})</caption><thead><tr><th>Booth</th><th>Hall / zone</th><th>Size</th><th>Area</th><th>Status</th><th /></tr></thead><tbody>
+    </> : <div className="table-scroll" role="region" aria-label="Booth list" tabIndex={0}><table className="cms-table"><caption>Booths ({units.length})</caption><thead><tr><th>Booth</th><th>Hall / zone</th><th>Size</th><th>Area</th>{!hidden && <th>Status</th>}<th /></tr></thead><tbody>
       {units.map(u => <tr key={u.id}><td>{u.code}</td><td>{[u.hall, u.zone].filter(Boolean).join(" / ") || "—"}</td><td>{u.dimensionLabel || "—"}</td><td>{u.areaSqm} m²</td>
-        <td>{u.status === "AVAILABLE" ? "Available" + (u.categoryName ? " · " + u.categoryName : "") : who(u)}</td>
-        <td>{u.status === "AVAILABLE" && <button type="button" className="ghost" aria-label={"Contact the PIC about booth " + u.code} onClick={() => setFocus(u)}>Contact PIC</button>}</td></tr>)}</tbody></table></div>}
+        {!hidden && <td>{u.status === "AVAILABLE" ? "Available" + (u.categoryName ? " · " + u.categoryName : "") : who(u)}</td>}
+        <td>{canAsk(u) && <button type="button" className="ghost" aria-label={"Contact the PIC about booth " + u.code} onClick={() => setFocus(u)}>Contact PIC</button>}</td></tr>)}</tbody></table></div>}
     {focus && <aside ref={detail} className="floorplan-detail" aria-live="polite"><h3>Booth {focus.code}</h3><p>{[focus.hall && "Hall " + focus.hall, focus.zone && "Zone " + focus.zone, focus.dimensionLabel, focus.areaSqm + " m²", focus.category].filter(Boolean).join(" · ")}</p>
-      <p><strong>{focus.status === "AVAILABLE" ? "Available" : who(focus)}</strong></p>
-      {focus.status === "AVAILABLE" ? <BoothContact booth={focus.code} returnTo={`/floorplan?floor=${plan.id}&booth=${focus.id}`} /> : <p className="micro">This booth is no longer available.</p>}
+      {!hidden && <p><strong>{focus.status === "AVAILABLE" ? "Available" : who(focus)}</strong></p>}
+      {canAsk(focus) ? <BoothContact booth={focus.code} returnTo={`/floorplan?floor=${plan.id}&booth=${focus.id}`} /> : <p className="micro">This booth is no longer available.</p>}
     </aside>}
-    {!(focus && focus.status === "AVAILABLE") && <BoothContact title="Interested in a booth?" returnTo={plan.id ? "/floorplan?floor=" + plan.id : "/floorplan"} />}
+    {!(focus && canAsk(focus)) && <BoothContact title="Interested in a booth?" returnTo={plan.id ? "/floorplan?floor=" + plan.id : "/floorplan"} />}
   </section>;
 }

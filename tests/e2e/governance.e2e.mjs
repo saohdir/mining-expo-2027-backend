@@ -3,7 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {PrismaClient} from "@prisma/client";
-import {adminLogin, customerSignup, signupBody, Client, BASE} from "./lib.mjs";
+import {adminLogin, customerSignup, signupBody, Client, BASE, uploadInvoice, legacyInvoice} from "./lib.mjs";
 
 const db = new PrismaClient();
 const run = Date.now().toString(36);
@@ -46,7 +46,11 @@ test("FR-125 revision voids the issued invoice and creates a linked draft; FR-05
   const paid = await db.conference.create({data: {eventId: ev.id, title: "Paid gov " + run, slug: "paidgov-" + run, published: true, feeMinor: 3000000n, capacity: 10}});
   const reg = await S.cust.post("/api/customer/registrations", {kind: "CONFERENCE", conferenceId: paid.id, consent: true}); ok(reg, 201, "paid reg");
   const accountId = (await S.cust.get("/api/customer/me")).body.id;
-  const d = await R.FINANCE.post("/api/admin/invoices", {accountId, enrollmentId: reg.body.id, items: [{description: "Seat", quantity: 1, unitPriceMinor: "3000000"}]}); ok(d, 201, "draft");
+  // Uploaded invoices get a new file instead; only invoices from the former system editor can be revised.
+  const up = await uploadInvoice(R.FINANCE, {accountId, enrollmentId: reg.body.id, amountMinor: 3000000}); ok(up, 201, "upload");
+  const no = await R.FINANCE.post(`/api/admin/invoices/${up.body.id}/revise`, {reason: "Corrected seat description"}); ok(no, 409, "uploaded invoice"); assert.equal(no.body.error, "UPLOADED_INVOICE");
+  ok(await R.FINANCE.post(`/api/admin/invoices/${up.body.id}/cancel`, {reason: "E2E replace the uploaded invoice"}), 200, "cancel uploaded");
+  const d = {body: await legacyInvoice(db, {accountId, enrollmentId: reg.body.id, amount: 3000000, status: "DRAFT"})};
   ok(await R.FINANCE.post(`/api/admin/invoices/${d.body.id}/issue`, {}), 200, "issue");
   ok(await R.SALES.post(`/api/admin/invoices/${d.body.id}/revise`, {reason: "sales revise attempt"}), 403, "sales revise");
   const rv = await R.FINANCE.post(`/api/admin/invoices/${d.body.id}/revise`, {reason: "Corrected seat description", items: [{description: "Conference seat (corrected)", quantity: 1, unitPriceMinor: "3000000"}]});

@@ -3,9 +3,9 @@ import {z} from "zod";
 import {db} from "@/lib/db";
 import {admin} from "@/lib/auth";
 import {failure} from "@/lib/errors";
-import {PUBLIC_DISPLAY_KEY, publicDisplay} from "@/lib/floorplan-public";
+import {PUBLIC_DISPLAY_KEY, PUBLIC_DISPLAYS, publicDisplay} from "@/lib/floorplan-public";
 
-/** Read / change how booked booths appear on the public floor plan (company names or only "Not available"). */
+/** Read / change how booked booths appear on the public floor plan (company names, only "Not available", or no availability at all). */
 export async function GET() {
   try {
     await admin(["SUPER_ADMIN", "OPERATIONS", "SALES", "FINANCE"]);
@@ -15,7 +15,7 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   try {
     const actor = await admin(["SUPER_ADMIN", "OPERATIONS"]);
-    const x = z.object({display: z.enum(["names", "status"]), reason: z.string().trim().max(300).optional()}).strict().parse(await req.json());
+    const x = z.object({display: z.enum(PUBLIC_DISPLAYS), reason: z.string().trim().max(300).optional()}).strict().parse(await req.json());
     const before = await publicDisplay();
     await db.$transaction(async tx => {
       await tx.appSetting.upsert({where: {key: PUBLIC_DISPLAY_KEY}, update: {value: x.display, updatedBy: actor.id}, create: {key: PUBLIC_DISPLAY_KEY, value: x.display, updatedBy: actor.id}});

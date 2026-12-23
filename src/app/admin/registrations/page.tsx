@@ -168,8 +168,8 @@ function Registrations() {
           {visible("created") && <td>{when(row.createdAt)}</td>}
           {visible("review") && <td>{canAct(row) ? <button type="button" className="ghost cms-small" onClick={() => openReview([row])}>Review</button> :
             <span className="micro">{FINAL.includes(row.status) ? "Final state" : "Read only"}</span>}
-            {row.type === "CONFERENCE" && ["SUPER_ADMIN", "FINANCE", "SALES"].includes(actor?.role || "") &&
-              <Link href={"/admin/workspace?section=finance&kind=enrollmentId&bookingId=" + encodeURIComponent(row.id) + "&accountId=" + encodeURIComponent(row.accountId)}> Prepare invoice</Link>}</td>}
+            {row.type === "CONFERENCE" && !FINAL.includes(row.status) && ["SUPER_ADMIN", "FINANCE"].includes(actor?.role || "") &&
+              <Link href={"/admin/workspace?section=finance&kind=enrollmentId&bookingId=" + encodeURIComponent(row.id) + "&accountId=" + encodeURIComponent(row.accountId)}> Upload invoice</Link>}</td>}
         </tr>)}</tbody></table>
         {!loading && rows.map(row => <div className="imdx-cms-record-mobile" key={"mobile-" + row.id}>
           <div className="imdx-cms-panel-title"><strong>{row.customerName || "Unnamed"}</strong><CmsStatus domain="Registration" value={row.status}/></div>

@@ -41,6 +41,7 @@ MIGRATIONS=(
  "20261118010000_programme_items|SELECT to_regclass('public.\"ProgrammeItem\"') IS NOT NULL"
  "20261119010000_event_gallery|SELECT to_regclass('public.\"GalleryItem\"') IS NOT NULL"
  "20261224010000_gateway_payments|SELECT to_regclass('public.\"GatewayPayment\"') IS NOT NULL"
+ "20261224020000_uploaded_documents|SELECT to_regclass('public.\"BoothDocument\"') IS NOT NULL"
 )
 q(){ "${DC[@]}" exec -T postgres psql -U "$DBU" -d "$DBN" -tAq -c "$1" 2>/dev/null | tr -d '[:space:]'; }
 

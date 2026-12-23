@@ -115,9 +115,6 @@
 .booth-admin-summary>div{background:#fff8f2;border:1px solid #ecd5c2;padding:14px;border-radius:6px;display:flex;flex-direction:column;gap:8px;min-width:0}
 .booth-admin-summary span{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:#88584b}
 .booth-admin-summary strong{font-size:16px;overflow-wrap:anywhere}
-.booth-quotation{display:flex;flex-direction:column;gap:6px;padding:18px 20px;margin:17px 0;background:#fff6ed;border-left:3px solid #c2410c;border-radius:6px}
-.booth-quotation>strong{font-size:27px;letter-spacing:-.05em}
-.booth-quotation>p{margin:0}
 .booth-admin-units{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:15px 0}
 .booth-admin-option{display:flex!important;flex-direction:row!important;align-items:start;gap:12px;padding:13px!important;border:1px solid #ecd5c2;background:#fffdfb;border-radius:6px;margin:0!important}
 .booth-admin-option:has(input:checked){border-color:#c2410c;background:#fff3e9}
@@ -135,10 +132,6 @@
 @media(max-width:960px){.booth-admin-layout{grid-template-columns:1fr}.booth-admin-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:560px){.booth-admin-summary,.booth-admin-units{grid-template-columns:1fr}.booth-customer-card{padding:16px}}
 
-.booth-history{margin:14px 0;padding:12px 15px;border:1px solid #ecd5c2;border-radius:6px;background:#fffdfb}
-.booth-history summary{font-size:14px;font-weight:700;cursor:pointer;color:#520f00}
-.booth-history ol{padding-left:21px;margin:12px 0;color:#88584b;font-size:13px;line-height:1.8}
-.booth-history .micro{margin:0}
 
 /* Conservative floorplan publication, rollback and temporary hold controls. */
 .floorplan-clone,.floorplan-publish-review,.floorplan-unblock,.booth-hold-panel{
@@ -161,3 +154,9 @@
 .booth-view-switch button{border-radius:999px;padding:8px 16px;font-weight:600;border:1px solid #ECD5C2;background:#fff;color:#520F00;box-shadow:none}
 .booth-view-switch button[aria-pressed="true"]{background:#C2410C;border-color:#C2410C;color:#fff}
 .booth-view-switch .status{margin-left:auto}
+
+/* Customer portal: own booth highlighted on the floor. */
+.booth-own-map{margin:14px 0;overflow:auto}
+.booth-own-map svg{display:block;width:100%;height:auto;max-height:60vh}
+.booth-own-map text,.booth-own-map g{pointer-events:none}
+.booth-customer-card h4{margin:18px 0 8px}

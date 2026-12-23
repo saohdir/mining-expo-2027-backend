@@ -9,16 +9,15 @@
  *  - event published + visitor registration open;
  *  - the 3 programmes published with sample fee/capacity/schedule (only where fee/capacity are still empty);
  *  - a published sample floorplan with 66 booth units: indoor halls A/B/C + outdoor area (only if none is published);
- *  - sample participants: 12 visitors (6 checked in), 8 conference delegates (paid/unpaid/free), 5 exhibitor requests
- *    (new, custom size, outdoor, offered, confirmed + paid) with invoices — accounts *@sample.imdx.invalid;
+ *  - sample participants: 12 visitors (6 checked in), 8 conference delegates (paid/unpaid/free), 5 booth bookings
+ *    (new, custom size, outdoor, under review, confirmed) and conference invoices — accounts *@sample.imdx.invalid;
  *  - partners (6 placeholder logos), downloads (3 sample PDFs), news (3 posts) in English and Chinese;
  *  - sample sponsorship packages block on /partners/ (EN + 中文);
- *  - sample booth-fee estimator tariffs and group-discount tiers.
+ *  - sample booth-fee estimator tariffs.
  * Bank details and provider switches are environment values (see docs/UAT_SAMPLE_DATA.md).
  */
 import {Prisma, PrismaClient} from "@prisma/client";
 import {ESTIMATOR_KEY, tariffSchema} from "../src/lib/fee-estimator";
-import {CHARGES_KEY, chargesConfigSchema} from "../src/lib/invoice-charges";
 import {defaultLayout, layoutProblems, layoutSchema, type Layout, pruneLayout} from "../src/lib/page-layout";
 import {hashToken, randomToken, sealToken} from "../src/lib/security";
 import {shortCodeFor, shortCodeHash} from "../src/lib/pass-code";
@@ -90,14 +89,14 @@ const EN: Item[] = [
   {kind: "DOWNLOAD", slug: "sample-exhibitor-manual", title: "Exhibitor Manual (sample)", url: "/assets/samples/exhibitor-manual-sample.pdf", fileType: "PDF", fileSizeBytes: 2600, sortOrder: 0},
   {kind: "DOWNLOAD", slug: "sample-event-brochure", title: "Event Brochure (sample)", url: "/assets/samples/event-brochure-sample.pdf", fileType: "PDF", fileSizeBytes: 2500, sortOrder: 1},
   {kind: "DOWNLOAD", slug: "sample-sponsorship-packages", title: "Sponsorship Packages (sample)", url: "/assets/samples/sponsorship-packages-sample.pdf", fileType: "PDF", fileSizeBytes: 2500, sortOrder: 2},
-  {kind: "NEWS", slug: "sample-news-floorplan-open", title: "Booth requests are open on the online floorplan (sample)", summary: "Choose preferred units on the published floorplan; the organizer confirms the final allocation and quotation.", body: "Sample news item for UAT testing. Replace it in CMS → Website Content.", sortOrder: 0},
+  {kind: "NEWS", slug: "sample-news-floorplan-open", title: "The online floorplan is open (sample)", summary: "Look at the halls and booths, then contact the exhibition PIC to rent a booth.", body: "Sample news item for UAT testing. Replace it in CMS → Website Content.", sortOrder: 0},
   {kind: "NEWS", slug: "sample-news-conference-programme", title: "Conference programme announced (sample)", summary: "Two conferences and a networking reception are planned for 26–27 May 2027.", body: "Sample news item for UAT testing.", sortOrder: 1},
   {kind: "NEWS", slug: "sample-news-visitor-registration", title: "Visitor registration now available (sample)", summary: "Register once and receive a personal QR pass after confirmation.", body: "Sample news item for UAT testing.", sortOrder: 2}];
 const ZH: Record<string, [string, string?]> = {
   "sample-partner-1": ["示例主办方（示例）", "占位内容——请替换为已确认的合作伙伴及其授权标志。"], "sample-partner-2": ["示例行业协会（示例）"], "sample-partner-3": ["示例矿业合作伙伴（示例）"],
   "sample-partner-4": ["示例技术合作伙伴（示例）"], "sample-partner-5": ["示例媒体合作伙伴（示例）"], "sample-partner-6": ["示例支持单位（示例）"],
   "sample-exhibitor-manual": ["参展商手册（示例）"], "sample-event-brochure": ["展会宣传册（示例）"], "sample-sponsorship-packages": ["赞助方案（示例）"],
-  "sample-news-floorplan-open": ["在线展位图已开放展位申请（示例）", "在已发布的展位图上选择心仪展位；最终分配及报价由主办方确认。"],
+  "sample-news-floorplan-open": ["在线展位图已开放（示例）", "查看展馆和展位，然后联系展会负责人租用展位。"],
   "sample-news-conference-programme": ["会议日程公布（示例）", "计划于2027年5月26–27日举办两场会议及一场商务交流酒会。"],
   "sample-news-visitor-registration": ["观众登记现已开放（示例）", "注册一次，确认后即可获得个人二维码证件。"]};
 
@@ -143,7 +142,7 @@ async function packages(remove: boolean) {
 async function settings(remove: boolean) {
   if (remove) {
     await db.appSetting.deleteMany({where: {key: ESTIMATOR_KEY, updatedBy: BY}});
-    console.log("estimator: sample tariffs removed (group discounts stay in Invoice Taxes & Fees — edit there)"); return;
+    console.log("estimator: sample tariffs removed"); return;
   }
   const tariffs = tariffSchema.parse({currency: "IDR", categories: [{name: "Standard", perSqmMinor: "3500000", minimumSqm: 9}, {name: "Corner", perSqmMinor: "3850000", minimumSqm: 9},
     {name: "Premium", perSqmMinor: "4250000", minimumSqm: 18}, {name: "Raw space", perSqmMinor: "3000000", minimumSqm: 36}],
@@ -151,16 +150,12 @@ async function settings(remove: boolean) {
       {name: "Shell scheme 18 m² (sample)", maxSqm: 18, priceMinor: "60000000", includes: "Walls, fascia, carpet, furniture set, lighting (sample)"}],
     taxNote: "SAMPLE TARIFFS — not real prices. Excludes VAT.", ...SAMPLE});
   await db.appSetting.upsert({where: {key: ESTIMATOR_KEY}, update: {value: JSON.stringify(tariffs), updatedBy: BY}, create: {key: ESTIMATOR_KEY, value: JSON.stringify(tariffs), updatedBy: BY}});
-  const cur = await db.appSetting.findUnique({where: {key: CHARGES_KEY}});
-  const base = cur ? chargesConfigSchema.parse(JSON.parse(cur.value)) : chargesConfigSchema.parse({charges: [], ...SAMPLE});
-  const charges = chargesConfigSchema.parse({...base, groupDiscounts: base.groupDiscounts.length ? base.groupDiscounts : [{minDelegates: 5, rateBps: 500}, {minDelegates: 10, rateBps: 1000}]});
-  await db.appSetting.upsert({where: {key: CHARGES_KEY}, update: {value: JSON.stringify(charges)}, create: {key: CHARGES_KEY, value: JSON.stringify(charges), updatedBy: BY}});
-  await audit("SAMPLE_SETTINGS_APPLIED", "settings", {estimator: true, groupDiscounts: charges.groupDiscounts});
-  console.log("estimator: sample tariffs saved; group discounts: 5% from 5 delegates, 10% from 10 (sample)");
+  await audit("SAMPLE_SETTINGS_APPLIED", "settings", {estimator: true});
+  console.log("estimator: sample tariffs saved");
 }
 
 /** Sample participants so CMS lists, finance and reports have data: visitors (some checked in), conference delegates
- * (paid, unpaid, free) and exhibitors (new, custom size, outdoor, offered, confirmed + paid). Accounts: *@sample.imdx.invalid. */
+ * (paid, unpaid, free) and exhibitors (new, custom size, outdoor, under review, confirmed). Accounts: *@sample.imdx.invalid. */
 const DOMAIN = "@sample.imdx.invalid";
 const PEOPLE: [string, string, string, string][] = [
   ["BAPAK", "Budi Santoso", "Mine Manager", "PT Contoh Tambang Nusantara"], ["IBU", "Siti Rahma", "Procurement Lead", "PT Contoh Nikel Sulawesi"],
@@ -205,10 +200,10 @@ async function participants(eventId: string, remove: boolean) {
   const snap = (a: Awaited<ReturnType<typeof mkAccount>>) => ({salutation: a.profile!.salutation, fullName: a.profile!.fullName, jobTitle: a.profile!.jobTitle, organization: a.profile!.organization, email: a.email, whatsapp: a.phone, sample: true});
   const pass = async (accountId: string, enrollmentId: string, entitlement: string) => { const t = randomToken();
     return db.eventPass.create({data: {accountId, enrollmentId, eventId, tokenHash: hashToken(t), shortCodeHash: shortCodeHash(shortCodeFor(t)), encryptedToken: sealToken(t), expiresAt: ev.endsAt, entitlement}}); };
-  const invoice = async (accountId: string, link: {enrollmentId?: string; boothRequestId?: string}, desc: string, amount: bigint, paid: bigint) => {
+  const invoice = async (accountId: string, link: {enrollmentId: string}, desc: string, amount: bigint, paid: bigint) => {
     inv++;
     const status = paid === 0n ? "ISSUED" : paid >= amount ? "PAID" : "PARTIALLY_PAID";
-    const i = await db.invoice.create({data: {number: `SAMPLE-2027-${String(inv).padStart(4, "0")}`, accountId, ...link, status, totalMinor: amount, minimumDpMinor: link.boothRequestId ? amount / 2n : 0n,
+    const i = await db.invoice.create({data: {number: `SAMPLE-2027-${String(inv).padStart(4, "0")}`, accountId, ...link, status, totalMinor: amount, minimumDpMinor: 0n,
       issuedAt: now, dueAt: new Date(now.getTime() + 14 * 86400000), items: {create: [{description: desc + " (sample)", quantity: 1, unitPriceMinor: amount, amountMinor: amount}]}}});
     if (paid > 0n) await db.manualTransfer.create({data: {invoiceId: i.id, amountMinor: paid, bankReference: "SAMPLE-REF-" + inv, status: "VERIFIED", transferredAt: now, verifiedAt: now, verifiedBy: admin.id, payerName: "Sample payer"}});
   };
@@ -236,7 +231,7 @@ async function participants(eventId: string, remove: boolean) {
       {status: "NEW", loc: "INDOOR", units: indoor.slice(0, 1), products: "Haul trucks and mining excavators"},
       {status: "NEW", loc: "INDOOR", units: [], products: "Crushing and screening plant", customSize: "10 × 12 m (120 m²)"},
       {status: "NEW", loc: "OUTDOOR", units: outdoor.slice(0, 1), products: "Live drilling rig demonstration"},
-      {status: "OFFERED", loc: "INDOOR", units: indoor.slice(2, 4), products: "Mine-site automation software and sensors"},
+      {status: "UNDER_REVIEW", loc: "INDOOR", units: indoor.slice(2, 4), products: "Mine-site automation software and sensors"},
       {status: "CONFIRMED", loc: "INDOOR", units: indoor.slice(5, 6), products: "Battery materials and nickel processing"}];
     for (const [k, sp] of specs.entries()) {
       const a = pics[k]; if (!a) break;
@@ -245,20 +240,14 @@ async function participants(eventId: string, remove: boolean) {
         profileSnapshot: {fullName: a.profile!.fullName, company: a.profile!.organization, organization: a.profile!.organization, picWhatsapp: a.phone, requestedAreaSqm: area, sample: true}}});
       const r = await db.boothRequest.create({data: {accountId: a.id, eventId, floorplanId: plan.id, preferredUnitIds: sp.units.map(u => u.id), requestedAreaSqm: area, status: sp.status as never,
         companySnapshot: {name: a.profile!.organization, contactName: a.profile!.fullName, picWhatsapp: a.phone, email: a.email, products: sp.products, location: sp.loc, customSize: sp.customSize ?? null, planVersion: plan.versionNo, sample: true}}});
-      if (sp.status === "OFFERED" || sp.status === "CONFIRMED") {
-        const price = BigInt(Math.round(area * 3500000));
-        await db.boothOffer.create({data: {boothRequestId: r.id, revision: 1, floorplanVersionNo: plan.versionNo, offeredUnitIds: sp.units.map(u => u.id), offeredUnits: sp.units.map(u => ({id: u.id, code: u.code, areaSqm: Number(u.areaSqm)})),
-          offeredAreaSqm: area, quotedPriceMinor: price, offeredBy: admin.id, acceptedAt: sp.status === "CONFIRMED" ? now : null, expiresAt: new Date(now.getTime() + 14 * 86400000), notes: "Sample quotation"}});
-        if (sp.status === "CONFIRMED") {
-          for (const u of sp.units) { await db.boothAssignment.create({data: {boothUnitId: u.id, boothRequestId: r.id, assignedBy: admin.id, approvedForPublic: true}});
-            await db.boothUnit.update({where: {id: u.id}, data: {status: "OCCUPIED", approvedPublicName: a.profile!.organization}}); }
-          await invoice(a.id, {boothRequestId: r.id}, "Booth " + sp.units.map(u => u.code).join(", "), price, price);
-        }
+      if (sp.status === "CONFIRMED") for (const u of sp.units) {
+        await db.boothAssignment.create({data: {boothUnitId: u.id, boothRequestId: r.id, assignedBy: admin.id, approvedForPublic: true}});
+        await db.boothUnit.update({where: {id: u.id}, data: {status: "OCCUPIED", approvedPublicName: a.profile!.organization}});
       }
     }
   }
   await audit("SAMPLE_PARTICIPANTS_CREATED", "participants", {visitors: 12, delegates: Math.min(8, confs.length ? 8 : 0), exhibitors: plan ? 5 : 0});
-  console.log(`participants: 12 visitors (6 checked in), ${confs.length ? 8 : 0} conference delegates, ${plan ? 5 : 0} exhibitor requests, ${inv} invoices`);
+  console.log(`participants: 12 visitors (6 checked in), ${confs.length ? 8 : 0} conference delegates, ${plan ? 5 : 0} booth bookings, ${inv} invoices`);
 }
 
 async function main() {

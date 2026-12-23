@@ -1,5 +1,5 @@
 "use client";
-import {CustomerPicker} from "../components/CustomerPicker";
+import {InvoiceUpload} from "./InvoiceUpload";
 import {Suspense,useCallback,useEffect,useState} from "react";
 import {useSearchParams} from "next/navigation";
 type Dict=Record<string,unknown>;
@@ -8,7 +8,7 @@ const formatMoney=(v:unknown)=>"Rp "+Number(v||0).toLocaleString("id-ID");
 type Admin={email:string;role:string};
 type Registration={id:string;accountId:string;type:string;status:string;customerName:string;email:string|null;createdAt:string;conference:string|null};
 type Booking={id:string;accountId:string;status:string;requestedAreaSqm:string;account:{email:string|null;profile?:{fullName:string}|null};createdAt:string};
-type Invoice={id:string;number:string;status:string;accountId:string;totalMinor:string;minimumDpMinor:string};
+type Invoice={id:string;number:string;status:string;accountId:string;totalMinor:string;minimumDpMinor:string;fileName:string|null};
 type Notification={id:string;type:string;recordId:string;createdAt:string;readAt:string|null};
 type PaymentRequest={id:string;status:string;accountId:string;enrollmentId:string|null;boothRequestId:string|null;account:{email:string|null;profile?:{fullName:string}|null}};
 type EventPolicy={id:string;code:string;title:string;visitorOpen:boolean;published:boolean};
@@ -20,7 +20,7 @@ function AdminWorkspace(){
  const requestedKind=searchParams.get("kind");
  const [actor,setActor]=useState<Admin|null>(null),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[tab,setTab]=useState("registrations"),[busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[loading,setLoading]=useState(true),[moduleErrors,setModuleErrors]=useState<string[]>([]);
  const [registrations,setRegistrations]=useState<Registration[]>([]),[bookings,setBookings]=useState<Booking[]>([]),[invoices,setInvoices]=useState<Invoice[]>([]),[requests,setRequests]=useState<PaymentRequest[]>([]),[notifications,setNotifications]=useState<Notification[]>([]),[events,setEvents]=useState<EventPolicy[]>([]),[attendance,setAttendance]=useState<Dict>({});
- const [from,setFrom]=useState(""),[to,setTo]=useState(""),[filterType,setFilterType]=useState(""),[invoiceAccount,setInvoiceAccount]=useState(""),[invoiceBooking,setInvoiceBooking]=useState(""),[invoiceKind,setInvoiceKind]=useState<"enrollmentId"|"boothRequestId">("enrollmentId"),[invoiceAmount,setInvoiceAmount]=useState(""),[invoiceDP,setInvoiceDP]=useState("0"),[invoiceTitle,setInvoiceTitle]=useState("IMDX 2027 booking");
+ const [from,setFrom]=useState(""),[to,setTo]=useState(""),[filterType,setFilterType]=useState(""),[invoiceTarget,setInvoiceTarget]=useState({accountId:"",enrollmentId:""});
  const reload=useCallback(async()=>{
    try{
      const user=await api("/api/admin/me");
@@ -61,12 +61,8 @@ function AdminWorkspace(){
  useEffect(()=>{void reload()},[reload]);
  useEffect(()=>{if(requestedSection&&["overview","registrations","bookings","finance","notifications","settings"].includes(requestedSection))setTab(requestedSection)},[requestedSection]);
  useEffect(()=>{
-   if(requestedSection==="finance"&&requestedAccount&&requestedBooking&&
-      (requestedKind==="enrollmentId"||requestedKind==="boothRequestId")){
-     setInvoiceAccount(requestedAccount);
-     setInvoiceBooking(requestedBooking);
-     setInvoiceKind(requestedKind);
-   }
+   if(requestedSection==="finance"&&requestedAccount&&requestedBooking&&requestedKind==="enrollmentId")
+     setInvoiceTarget({accountId:requestedAccount,enrollmentId:requestedBooking});
  },[requestedSection,requestedAccount,requestedBooking,requestedKind]);
  const permittedTabs=[["registrations","Registrations"],["bookings","Booth Requests"],["finance","Invoices & Finance"],["notifications","Notifications"],["settings","Event Settings"]].filter(([id])=>
    id==="notifications"||
@@ -75,7 +71,7 @@ function AdminWorkspace(){
    (id==="bookings"&&["SUPER_ADMIN","SALES","OPERATIONS"].includes(actor?.role||""))||
    (id==="registrations"&&["SUPER_ADMIN","SALES","FINANCE","OPERATIONS"].includes(actor?.role||"")));
  const act=async(fn:()=>Promise<unknown>,success:string)=>{setBusy(true);setMsg("");try{await fn();setMsg(success);await reload()}catch(e){setMsg(e instanceof Error?e.message:"Action failed")}finally{setBusy(false)}};
- const chooseInvoice=(accountId:string,bookingId:string,kind:"enrollmentId"|"boothRequestId")=>{setInvoiceAccount(accountId);setInvoiceBooking(bookingId);setInvoiceKind(kind);setTab("finance")};
+ const chooseInvoice=(accountId:string,enrollmentId:string)=>{setInvoiceTarget({accountId,enrollmentId});setTab("finance")};
  const reportQuery=new URLSearchParams({...from?{from}:{},...to?{to}:{},...filterType?{type:filterType}:{}}).toString();
  return <main className="portal-shell"><nav className="portal-top"><a className="brandmark brandmark-image" href="/"><img src="/assets/imd-logo-orange.webp" alt="IMDX Indonesia Mining and Downstream Industries Exhibition 2027"/></a><span>OPERATIONS / CMS / UAT</span><a href="/account">Customer portal</a></nav>
  {loading?<section>Checking staff session…</section>:!actor?<section className="portal-auth"><p className="eyebrow">SECURE CMS ACCESS</p><h1>Organizer <em>sign in.</em></h1>
@@ -102,22 +98,16 @@ function AdminWorkspace(){
  <div className="cms-row-actions"><button className="cms-small" onClick={()=>void act(async()=>{const d=await api("/api/admin/registrations?limit=100"+(reportQuery?"&"+reportQuery:""));setRegistrations(d.rows)},"List refreshed.")}>Apply filters</button>
  <a className="button-link cms-small" href={"/api/admin/reports/export?format=xlsx&"+reportQuery}>Export Excel</a><a className="button-link cms-small" href={"/api/admin/reports/export?format=pdf&"+reportQuery}>Export PDF</a></div>
  <div className="cms-table-wrap"><table className="cms-table"><thead><tr><th>Created UTC</th><th>Name</th><th>Type</th><th>Status</th><th>Conference</th><th>Action</th></tr></thead><tbody>{registrations.map(r=><tr key={r.id}><td>{r.createdAt.slice(0,10)}</td><td>{r.customerName}<br/><small>{r.email}</small></td><td>{r.type}</td><td>{r.status}</td><td>{r.conference}</td><td><div className="cms-row-actions">{r.type==="CONFERENCE"&&<>
-  {["SUPER_ADMIN","FINANCE","SALES"].includes(actor.role)&&<button className="cms-small" onClick={()=>chooseInvoice(r.accountId,r.id,"enrollmentId")}>Create invoice</button>}
+  {["SUPER_ADMIN","FINANCE"].includes(actor.role)&&["SUBMITTED","PENDING_REVIEW"].includes(r.status)&&<button className="cms-small" onClick={()=>chooseInvoice(r.accountId,r.id)}>Upload invoice</button>}
   {["SUPER_ADMIN","OPERATIONS"].includes(actor.role)&&r.status!=="CONFIRMED"&&r.status!=="REJECTED"&&<button className="cms-small" disabled={busy} onClick={()=>void act(()=>api("/api/admin/registrations/"+r.id+"/review","POST",{decision:"CONFIRMED",reason:"Conference registration reviewed; invoice policy checked"}),"Conference registration reviewed.")}>Confirm (paid/free only)</button>}
  </>}</div></td></tr>)}</tbody></table></div></>}
- {tab==="bookings"&&<><h2>Booth bookings</h2><p>Booths are agreed with the PIC; locations are not final until organizer approval, finance confirmation and explicit assignment.</p>
+ {tab==="bookings"&&<><h2>Booth bookings</h2><p>Booths are agreed with the PIC. The customer sees a booking once it is confirmed.</p>
  {bookings.map(b=><div key={b.id} className="record"><div><strong>{b.account.profile?.fullName||b.account.email}</strong><p className="micro">{b.requestedAreaSqm} m² · {b.status} · {b.id.slice(0,8)}</p></div><div className="cms-row-actions">
- {b.status==="NEW"&&<button className="cms-small" disabled={busy} onClick={()=>void act(()=>api("/api/admin/booth-requests/"+b.id+"/status","POST",{status:"UNDER_REVIEW",reason:"Received and assigned for operational review"}),"Review started.")}>Start review</button>}
- {b.status==="OFFERED"&&<span className="micro">Waiting for customer acceptance</span>}
- <a href={"/admin/booths?request="+encodeURIComponent(b.id)} className="button-link cms-small">Open quotation workspace ↗</a>
- {["SUPER_ADMIN","FINANCE","SALES"].includes(actor.role)&&["ACCEPTED","WAITING_INVOICE","INVOICED"].includes(b.status)&&<button className="cms-small" onClick={()=>chooseInvoice(b.accountId,b.id,"boothRequestId")}>Prepare invoice</button>}</div></div>)}</>}
- {tab==="finance"&&<><h2>Invoices & payments</h2><p className="micro">Finance records bank transfers in Payment Management. Online conference payments (Midtrans) are issued and recorded automatically.</p><a className="button-link cms-small" href="/admin/payments">Open Payment Management ↗</a><div className="cms-finance-main"><form onSubmit={e=>{e.preventDefault();void act(()=>api("/api/admin/invoices","POST",{accountId:invoiceAccount,[invoiceKind]:invoiceBooking,items:[{description:invoiceTitle,quantity:1,unitPriceMinor:invoiceAmount}],minimumDpMinor:invoiceDP}),"Invoice draft created. Finance must review and issue.")}}>
- <h3>Create draft invoice</h3><CustomerPicker accountId={invoiceAccount} bookingId={invoiceBooking} kind={invoiceKind} onChange={v=>{setInvoiceAccount(v.accountId);setInvoiceBooking(v.bookingId);setInvoiceKind(v.kind)}}/>
- <label>Description<input value={invoiceTitle} onChange={e=>setInvoiceTitle(e.target.value)}/></label><label>Invoice amount (IDR)<input required type="number" min="1" step="1" value={invoiceAmount} onChange={e=>setInvoiceAmount(e.target.value)}/></label>
- <label>Minimum DP (IDR)<input type="number" min="0" step="1" value={invoiceDP} onChange={e=>setInvoiceDP(e.target.value)}/></label><button disabled={busy||!invoiceAccount||!invoiceBooking} title={!invoiceAccount||!invoiceBooking?"Choose the customer and the booking first":undefined}>Save draft</button></form></div>
-
- <h3 id="cms-payment-requests">Customer payment requests</h3>{requests.map(x=><div key={x.id} className="record"><span>{x.account.profile?.fullName||x.account.email} · {x.status}</span><button className="cms-small" disabled={!x.enrollmentId&&!x.boothRequestId} onClick={()=>chooseInvoice(x.accountId,x.enrollmentId||x.boothRequestId||"",x.enrollmentId?"enrollmentId":"boothRequestId")}>Prepare invoice</button></div>)}
- <h3 id="cms-invoices">Invoices</h3><div className="cms-table-wrap"><table className="cms-table"><thead><tr><th>No.</th><th>Status</th><th>Amount IDR</th><th>Action</th></tr></thead><tbody>{invoices.map(x=><tr key={x.id}><td>{x.number}</td><td>{x.status}</td><td>{formatMoney(x.totalMinor)}</td><td className="cms-row-actions">
+ <a href={"/admin/booths?request="+encodeURIComponent(b.id)} className="button-link cms-small">Open booking ↗</a></div></div>)}</>}
+ {tab==="finance"&&<><h2>Invoices & payments</h2><p className="micro">Bank transfer: upload the invoice here, then verify the transfer in Payments. Online conference payments (Midtrans) are invoiced and recorded automatically.</p><a className="button-link cms-small" href="/admin/payments">Open Payments ↗</a>
+ {["SUPER_ADMIN","FINANCE"].includes(actor.role)&&<div className="cms-finance-main"><InvoiceUpload target={invoiceTarget} onTarget={setInvoiceTarget} onSaved={async note=>{await reload();setMsg(note)}}/></div>}
+ <h3 id="cms-payment-requests">Customers who chose bank transfer</h3>{requests.map(x=><div key={x.id} className="record"><span>{x.account.profile?.fullName||x.account.email} · {x.status}</span><button className="cms-small" disabled={!x.enrollmentId||x.status==="INVOICED"||!["SUPER_ADMIN","FINANCE"].includes(actor.role)} onClick={()=>{chooseInvoice(x.accountId,x.enrollmentId||"");window.scrollTo({top:0,behavior:"smooth"})}}>Upload invoice</button></div>)}
+ <h3 id="cms-invoices">Invoices</h3><div className="cms-table-wrap"><table className="cms-table"><thead><tr><th>No.</th><th>Status</th><th>Amount IDR</th><th>Action</th></tr></thead><tbody>{invoices.map(x=><tr key={x.id}><td>{x.number}{x.fileName&&<><br/><a href={"/api/admin/invoices/"+x.id+"/file"}>{x.fileName}</a></>}</td><td>{x.status}</td><td>{formatMoney(x.totalMinor)}</td><td className="cms-row-actions">
  {["SUPER_ADMIN","FINANCE"].includes(actor.role)&&x.status==="DRAFT"&&<button disabled={busy} className="cms-small" onClick={()=>void act(()=>api("/api/admin/invoices/"+x.id+"/issue","POST"),"Invoice issued. Customer can view it in portal.")}>Issue</button>}
  {x.status==="ISSUED"&&<button disabled={busy} className="cms-small" onClick={()=>void act(()=>api("/api/admin/invoices/"+x.id+"/send","POST",{channel:"EMAIL",reason:"Approved invoice notification to verified customer"}),"Invoice email queued for delivery.")}>Queue email</button>}
  </td></tr>)}</tbody></table></div></>}

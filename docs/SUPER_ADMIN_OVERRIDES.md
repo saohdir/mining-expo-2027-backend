@@ -3,7 +3,7 @@
 ## Why Super Admin seemed blocked
 
 1. **Buttons disabled until a separate "Reason" field was filled.** Staff (create, role, deactivate, reset password), Floors
-   (active/inactive, booked-by, split, merge), Gates & passes, Payment ledger, Estimator, Invoice taxes, Retention and CSV import
+   (active/inactive, booked-by, split, merge), Gates & passes, Payment ledger, Estimator and Retention
    kept their buttons greyed out until 8–10 characters were typed in a reason box elsewhere on the page.
 2. **Browser prompts (`window.prompt` / `window.confirm`).** Reset password, publish, rollback, revoke, mailout approve,
    OTP switches, lead/data-request updates, gallery delete and others used native prompts. Many browsers, in-app/embedded
@@ -23,7 +23,7 @@
 | Rule | Code | Where |
 |---|---|---|
 | Approve a receipt you recorded | `SAME_ACTOR` | Payments → ledger |
-| Approve your own mailout | `SECOND_APPROVER_REQUIRED` | Pre-registration → mailouts |
+| Approve your own mailout | `SECOND_APPROVER_REQUIRED` | Badges & e-mails → mailouts |
 | Demote / deactivate yourself | `SELF_LOCKOUT` | Staff & roles |
 | Confirm a visitor manually | `VISITOR_POLICY` | Registrations → Review |
 | Confirm an exhibitor without booth allocation | `EXHIBITOR_POLICY` | Registrations → Review |

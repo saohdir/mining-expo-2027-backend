@@ -12,14 +12,14 @@ export async function GET(_req: NextRequest, {params}: {params: Promise<{id: str
     const actor = await admin(["SUPER_ADMIN", "SALES", "FINANCE", "OPERATIONS"]);
     const {id} = await params; z.string().uuid().parse(id);
     const a = await db.customerAccount.findUnique({where: {id}, include: {profile: true,
-      enrollments: {orderBy: {createdAt: "desc"}, include: {conference: {select: {title: true}}, passes: {select: {id: true, status: true, entitlement: true}}}},
+      enrollments: {orderBy: {createdAt: "desc"}, include: {conference: {select: {title: true, feeMinor: true}}, passes: {select: {id: true, status: true, entitlement: true}}}},
       requests: {orderBy: {createdAt: "desc"}, select: {id: true, status: true, requestedAreaSqm: true, createdAt: true, assignments: {where: {active: true}, select: {boothUnit: {select: {code: true}}}}}},
       invoices: {orderBy: {createdAt: "desc"}, include: {transfers: true, adjustments: true}}}});
     if (!a) throw new HttpError(404, "NOT_FOUND", "Customer not found.");
     const money = ["SUPER_ADMIN", "SALES", "FINANCE"].includes(actor.role);
     return NextResponse.json({
       id: a.id, status: a.status, email: a.email, phone: money ? a.phone : null, verifiedEmailAt: a.verifiedEmailAt, verifiedPhoneAt: a.verifiedPhoneAt, createdAt: a.createdAt, profile: a.profile,
-      enrollments: a.enrollments.map(e => ({id: e.id, type: e.type, status: e.status, conference: e.conference?.title || null, createdAt: e.createdAt, passes: e.passes})),
+      enrollments: a.enrollments.map(e => ({id: e.id, type: e.type, status: e.status, conference: e.conference?.title || null, feeMinor: money ? e.conference?.feeMinor?.toString() ?? null : null, createdAt: e.createdAt, passes: e.passes})),
       requests: a.requests.map(r => ({...r, requestedAreaSqm: r.requestedAreaSqm.toString(), assigned: r.assignments.map(x => x.boothUnit.code)})),
       invoices: a.invoices.map(i => ({id: i.id, number: i.number, status: i.status, ...(money ? {totalMinor: i.totalMinor.toString(), summary: customerPaymentState(i, i.transfers, i.adjustments)} : {})}))
     }, {headers: {"Cache-Control": "private,no-store"}});

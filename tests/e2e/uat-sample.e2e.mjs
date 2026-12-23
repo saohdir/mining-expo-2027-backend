@@ -1,10 +1,10 @@
 // UAT sample data: after scripts/seed-uat-sample-data.ts a customer can register as visitor, book a paid conference
-// (manual invoice with the dummy bank account) and request a booth; sample content is public; --remove cleans up.
+// (uploaded invoice) and gets a booth recorded by staff; sample content is public; --remove cleans up.
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {PrismaClient} from "@prisma/client";
-import {adminLogin, customerSignup, recordBooth, Client} from "./lib.mjs";
+import {adminLogin, customerSignup, recordBooth, Client, uploadInvoice} from "./lib.mjs";
 
 const db = new PrismaClient();
 const run = Date.now().toString(36);
@@ -35,12 +35,11 @@ test("sample data makes visitor, conference and booth flows usable", async () =>
   ok(booth, 201, "booth booking recorded by Sales");
   const FIN = await adminLogin("FINANCE");
   const me = (await c.get("/api/customer/me")).body;
-  const inv = await FIN.post("/api/admin/invoices", {accountId: me.id, enrollmentId: reg.body.id, items: [{description: "Conference seat (sample price)", quantity: 1, unitPriceMinor: "2500000"}]});
-  ok(inv, 201, "invoice draft"); ok(await FIN.post(`/api/admin/invoices/${inv.body.id}/issue`, {}), 200, "issue");
+  const inv = await uploadInvoice(FIN, {accountId: me.id, enrollmentId: reg.body.id, amountMinor: 2500000}); ok(inv, 201, "invoice uploaded");
   const mine = (await c.get("/api/customer/invoices")).body.invoices.find(i => i.id === inv.body.id);
   assert.ok(mine, "customer sees the invoice");
   const pdf = await fetch(process.env.E2E_BASE_URL + `/api/customer/invoices/${inv.body.id}/pdf`, {headers: {cookie: [...c.jar].map(([k, v]) => k + "=" + v).join("; ")}});
-  assert.equal(pdf.status, 200, "invoice PDF with (dummy) bank details");
+  assert.equal(pdf.status, 200, "uploaded invoice file");
 
   // Sample participants feed the CMS lists and reports.
   assert.ok(await db.customerAccount.count({where: {email: {endsWith: "@sample.imdx.invalid"}}}) >= 20, "sample participants");

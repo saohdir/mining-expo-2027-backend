@@ -5,12 +5,12 @@ import {participantComplete, type Participant} from "./ParticipantDetails";
 type Me = Participant & {
   verifiedPhoneAt?: string | null;
   enrollments: {type: string; status: string}[];
-  requests: {status: string; offers?: {acceptedAt: string | null}[]}[];
+  requests: {status: string}[];
 };
 type Item = {key: string; label: string; done: boolean; tab: string; hint?: string};
 
 /** Event preparation checklist built only from data the portal already loads (no new API): details, WhatsApp, visitor pass,
- * conference seat, booth quotation/confirmation and invoices. Items for journeys the customer has not started stay out. */
+ * conference seat, confirmed booth and invoices. Items for journeys the customer has not started stay out. */
 export function prepItems(me: Me, hasExpoPass: boolean, invoices: {number: string; state: string; dueAt?: string | null}[]): Item[] {
   const items: Item[] = [
     {key: "details", label: "Complete your participant details", done: participantComplete(me), tab: "profile"},
@@ -20,12 +20,7 @@ export function prepItems(me: Me, hasExpoPass: boolean, invoices: {number: strin
   ];
   const conf = me.enrollments.filter(e => e.type === "CONFERENCE");
   if (conf.length) items.push({key: "seat", label: "Conference seat confirmed", done: conf.some(e => e.status === "CONFIRMED"), tab: "conference"});
-  const booth = me.requests[0];
-  if (booth) {
-    const accepted = Boolean(booth.offers?.[0]?.acceptedAt) || ["ACCEPTED", "WAITING_INVOICE", "INVOICED", "ALLOCATION_PENDING", "CONFIRMED"].includes(booth.status);
-    items.push({key: "quote", label: "Accept your booth quotation", done: accepted, tab: "booth"});
-    items.push({key: "booth", label: "Booth confirmed", done: booth.status === "CONFIRMED", tab: "booth"});
-  }
+  if (me.requests.length) items.push({key: "booth", label: "Booth confirmed", done: true, tab: "booth"});
   const open = invoices.filter(i => ["AWAITING_PAYMENT", "DP_RECEIVED"].includes(i.state));
   if (invoices.length) items.push({key: "paid", label: open.length ? `Pay ${open.length === 1 ? "invoice " + open[0].number : open.length + " invoices"}` : "All invoices paid",
     done: !open.length, tab: "payments",
@@ -62,7 +57,7 @@ export function RecentUpdates({go}: {go: (tab: string) => void}) {
     <div className="portal-card-head"><h2 id="upd-h">Recent updates</h2><button type="button" className="link" onClick={() => go("profile")}>All activity →</button></div>
     {failed ? <p className="micro" role="status">Updates are unavailable right now. Please refresh the page.</p>
       : !rows ? <ul className="updates-list" aria-busy="true">{[0, 1, 2].map(i => <li key={i} className="skeleton"/>)}</ul>
-      : !rows.length ? <p className="micro">No updates yet. Registrations, quotations, invoices and payment checks will appear here.</p>
+      : !rows.length ? <p className="micro">No updates yet. Registrations, invoices, payment checks and booth updates will appear here.</p>
       : <ul className="updates-list">{rows.map((r, i) => <li key={i}><strong>{r.label}</strong>
         <span className="micro">{new Date(r.at).toLocaleString("en-GB", {timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"})} WIB · ref. {r.reference}</span></li>)}</ul>}
   </section>;

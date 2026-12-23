@@ -5,8 +5,6 @@ import {HttpError} from "./errors";
 import {constantEqual} from "./security";
 import {bankRefHash, isWriteConflict, nextInvoiceNumber, queueCustomerNotice, recomputeInvoice} from "./finance-tx";
 import {ledgerTotals} from "./finance-ledger";
-import {computeCharges, groupDiscount} from "./invoice-charges";
-import {loadCharges} from "./invoice-charges-store";
 import {switchOn} from "./app-settings";
 
 /** Midtrans Snap (hosted payment page) for PAID CONFERENCES only (client feedback, Dec 2026). Booth invoices stay manual.
@@ -59,9 +57,8 @@ const serializable = {isolationLevel: Prisma.TransactionIsolationLevel.Serializa
 const PAYABLE = ["ISSUED", "SENT", "PARTIALLY_PAID", "OVERDUE"];
 
 /** The conference invoice to pay online: the one Finance already issued, or a new one issued automatically from the approved
- * fee (same group discount and tax rules as invoices drafted in the CMS). */
+ * fee. The listed conference price is the full amount: nothing is added to it. */
 async function invoiceForEnrollment(accountId: string, enrollmentId: string) {
-  const charges = await loadCharges();
   return retrying(() => db.$transaction(async tx => {
     const e = await tx.enrollment.findFirst({where: {id: enrollmentId, accountId, type: "CONFERENCE"}, include: {conference: true, invoices: {where: {status: {notIn: ["CANCELLED", "VOID"]}}, orderBy: {createdAt: "desc"}}}});
     if (!e) throw new HttpError(404, "BOOKING_NOT_FOUND", "Conference booking not found.");
@@ -72,13 +69,9 @@ async function invoiceForEnrollment(accountId: string, enrollmentId: string) {
     const fee = e.conference?.feeMinor;
     if (fee === null || fee === undefined) throw new HttpError(409, "FEE_NOT_APPROVED", "Conference fee has not been approved.");
     if (fee === 0n) throw new HttpError(409, "FREE_CONFERENCE", "This conference is free; no payment is needed.");
-    const size = e.groupId ? await tx.enrollment.count({where: {groupId: e.groupId, status: {notIn: ["CANCELLED", "REJECTED"]}}}) : 0;
-    const discount = size ? groupDiscount(charges, fee, size) : null;
-    const items = [{description: ("Conference: " + e.conference!.title).slice(0, 200), quantity: 1, unitPriceMinor: fee, amountMinor: fee, kind: "ITEM"},
-      ...(discount ? [discount] : []), ...computeCharges(charges, fee + (discount?.amountMinor ?? 0n), "CONFERENCE")];
-    const total = items.reduce((a, i) => a + i.amountMinor, 0n);
     const number = await nextInvoiceNumber(tx);
-    const inv = await tx.invoice.create({data: {number, accountId, enrollmentId, status: "ISSUED", issuedAt: new Date(), totalMinor: total, items: {create: items}}});
+    const inv = await tx.invoice.create({data: {number, accountId, enrollmentId, status: "ISSUED", issuedAt: new Date(), totalMinor: fee,
+      items: {create: [{description: ("Conference: " + e.conference!.title).slice(0, 200), quantity: 1, unitPriceMinor: fee, amountMinor: fee, kind: "ITEM"}]}}});
     await tx.manualPaymentRequest.updateMany({where: {enrollmentId, status: {in: ["NEW", "REVIEWING"]}}, data: {status: "INVOICED"}});
     await tx.notificationOutbox.create({data: {topic: "INVOICE_ISSUED", dedupeKey: "invoice-issued:" + inv.id, payload: {invoiceId: inv.id, accountId}}});
     await tx.auditLog.create({data: {accountId, action: "INVOICE_ISSUED", resourceType: "Invoice", resourceId: inv.id, afterState: {number, automatic: true, reason: "ONLINE_PAYMENT"}}});

@@ -10,15 +10,11 @@ function journeys(me: Me, hasExpoPass: boolean, invoices: {state: string}[]): Jo
   const visitor = me.enrollments.find(e => e.type === "VISITOR");
   const conf = me.enrollments.filter(e => e.type === "CONFERENCE");
   const confOk = conf.some(e => e.status === "CONFIRMED");
-  const booth = me.requests[0];
-  const b = booth?.status || "";
-  const quoted = ["OFFERED", "ACCEPTED", "WAITING_INVOICE", "INVOICED", "ALLOCATION_PENDING", "CONFIRMED"].includes(b);
-  const paying = ["ACCEPTED", "WAITING_INVOICE", "INVOICED", "ALLOCATION_PENDING", "CONFIRMED"].includes(b);
-  const boothDone = b === "CONFIRMED";
+  const boothDone = me.requests.length > 0;
   const tone = (steps: Step[]) => steps.every(s => s.done) ? "done" as const : steps.some(s => s.done) ? "progress" as const : "todo" as const;
   const v: Step[] = [{label: "Your details", done: details}, {label: "Register", done: !!visitor}, {label: "QR pass", done: hasExpoPass}];
   const c: Step[] = [{label: "Your details", done: details}, {label: "Choose programme", done: conf.length > 0}, {label: "Invoice & payment", done: confOk || invoices.some(i => i.state === "PAID_IN_FULL")}, {label: "Seat confirmed", done: confOk}];
-  const e: Step[] = [{label: "Contact the PIC", done: !!booth}, {label: "Booking recorded", done: !!booth}, {label: "Quotation", done: paying}, {label: "Payment", done: boothDone}, {label: "Booth confirmed", done: boothDone}];
+  const e: Step[] = [{label: "Contact the PIC", done: boothDone}, {label: "Agree on a booth", done: boothDone}, {label: "Booth confirmed", done: boothDone}];
   return [
     {key: "visit", tab: "visit", title: "Visit exhibition", blurb: "Free entry with a personal QR pass.", steps: v, tone: tone(v),
       status: hasExpoPass ? "Pass ready" : visitor ? "Registered" : details ? "Ready to register" : "Not started",
@@ -27,8 +23,8 @@ function journeys(me: Me, hasExpoPass: boolean, invoices: {state: string}[]): Jo
       status: confOk ? "Seat confirmed" : conf.length ? "Waiting for payment / review" : "Not booked",
       cta: confOk ? "View my conference" : conf.length ? "View payment options" : "Explore programmes"},
     {key: "booth", tab: "booth", title: "Rent a booth", blurb: "Contact our exhibition PIC by WhatsApp or WeChat.", steps: e, tone: tone(e),
-      status: boothDone ? "Booth confirmed" : b === "OFFERED" ? "Quotation waiting for you" : quoted ? "Payment in progress" : booth ? "Quotation in preparation" : "No booking yet",
-      cta: b === "OFFERED" ? "Review quotation" : booth ? "View my booth" : "Contact the PIC"}];
+      status: boothDone ? "Booth confirmed" : "No booking yet",
+      cta: boothDone ? "View my booth" : "Contact the PIC"}];
 }
 
 /** Overview: one card per journey with a step tracker and the single next action. */

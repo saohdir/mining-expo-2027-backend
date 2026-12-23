@@ -5,12 +5,13 @@ import {PrismaClient} from "@prisma/client";
 import {adminLogin, customerSignup, legacyCustomer, Client} from "./lib.mjs";
 const db = new PrismaClient();
 const ok = (r, code, label) => assert.equal(r.status, code, label + " → " + r.status + " " + JSON.stringify(r.body).slice(0, 300));
-let before = null;
-test.after(async () => { if (before) await db.appSetting.update({where: {key: "booth.pic.contact"}, data: {value: before}}); else await db.appSetting.deleteMany({where: {key: "booth.pic.contact"}}); await db.$disconnect(); });
+let before = null, beforeConf = null;
+test.after(async () => { if (before) await db.appSetting.update({where: {key: "booth.pic.contact"}, data: {value: before}}); else await db.appSetting.deleteMany({where: {key: "booth.pic.contact"}}); if (beforeConf) await db.appSetting.update({where: {key: "conference.payment.contact"}, data: {value: beforeConf}}); else await db.appSetting.deleteMany({where: {key: "conference.payment.contact"}}); await db.$disconnect(); });
 
 test("PIC contact lifecycle", async () => {
   before = (await db.appSetting.findUnique({where: {key: "booth.pic.contact"}}))?.value ?? null;
-  await db.appSetting.deleteMany({where: {key: "booth.pic.contact"}});
+  beforeConf = (await db.appSetting.findUnique({where: {key: "conference.payment.contact"}}))?.value ?? null;
+  await db.appSetting.deleteMany({where: {key: {in: ["booth.pic.contact", "conference.payment.contact"]}}});
   const SALES = await adminLogin("SALES"), OPS = await adminLogin("OPERATIONS"), VIEW = await adminLogin("VIEWER"), anon = new Client("anon"), reason = "E2E contact change";
   const tag = Date.now().toString(36), cust = await customerSignup(`pic-${tag}@example.test`, "PIC Reader"), legacy = await legacyCustomer(db, `pic-old-${tag}@example.test`, "Old Account");
   const get = async c => (await c.get("/api/public/booth-contact")).body, pub = () => get(cust);
@@ -28,5 +29,12 @@ test("PIC contact lifecycle", async () => {
   assert.deepEqual(await get(SALES), {access: "LOGIN", available: true, ...none}, "a staff session is not a customer");
   ok(await SALES.put("/api/admin/booth-contact", {contact: {name: "", whatsapp: "", wechatId: "only_wechat"}, reason}), 200, "WeChat only");
   const w = await pub(); assert.equal(w.available, true); assert.equal(w.whatsappUrl, null); assert.equal(w.wechatId, "only_wechat");
-  assert.ok(await db.auditLog.count({where: {action: "BOOTH_CONTACT_CHANGED"}}) >= 2);
+  // Bank transfers for conferences: the booth PIC until a separate contact is set; same access rules.
+  const conf = async c => (await c.get("/api/public/booth-contact?for=conference")).body;
+  assert.equal((await conf(cust)).wechatId, "only_wechat", "falls back to the booth PIC");
+  ok(await SALES.put("/api/admin/booth-contact", {for: "conference", contact: {name: "Finance desk", whatsapp: "+86 138 0013 8000", wechatId: ""}, reason}), 200, "conference contact");
+  assert.equal((await conf(cust)).whatsappUrl, "https://wa.me/8613800138000"); assert.equal((await conf(cust)).name, "Finance desk"); assert.equal((await pub()).wechatId, "only_wechat", "booth PIC unchanged");
+  assert.deepEqual(await conf(anon), {access: "LOGIN", available: true, ...none});
+  ok(await SALES.put("/api/admin/booth-contact", {for: "conference", contact: {name: "", whatsapp: "", wechatId: ""}, reason}), 200, "cleared"); assert.equal((await conf(cust)).wechatId, "only_wechat");
+  assert.ok(await db.auditLog.count({where: {action: "BOOTH_CONTACT_CHANGED"}}) >= 4);
 });

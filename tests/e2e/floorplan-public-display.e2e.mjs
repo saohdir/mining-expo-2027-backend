@@ -1,5 +1,5 @@
 // Owner setting "Public floor plan display": booked booths show the company (approved public name or admin-entered
-// company) or only "Not available"; available booths carry their booth-category colour.
+// company), only "Not available", or no availability at all; available booths carry their booth-category colour.
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {PrismaClient} from "@prisma/client";
@@ -51,6 +51,14 @@ test("public floor plan: company names or only Not available, category colour fo
   assert.deepEqual([by(p).P2.status, by(p).P3.status, by(p).P1.status], ["UNAVAILABLE", "UNAVAILABLE", "AVAILABLE"]);
   assert.ok(!JSON.stringify(p).includes("PT Contoh Tambang") && !JSON.stringify(p).includes("PT Reserved Co"), "no company names");
   assert.ok(await db.auditLog.findFirst({where: {action: "FLOORPLAN_PUBLIC_DISPLAY", afterState: {path: ["display"], equals: "status"}}}));
+
+  // Availability hidden: every booth looks the same and exhibitor lists do not give booth numbers away.
+  const exhibitors = async () => (await new Client("anon").get("/api/public/exhibitors?_=" + Math.random())).body;
+  ok(await OPS.req("PUT", "/api/admin/floorplans/public-display", {display: "hidden", reason: "Availability on request"}), 200, "hide availability");
+  p = await pub(); assert.equal(p.display, "hidden"); assert.deepEqual([...new Set(p.units.map(u => u.status))], ["HIDDEN"]);
+  assert.ok(!/PT Contoh Tambang|PT Reserved Co|AVAILABLE|OCCUPIED|RESERVED/.test(JSON.stringify(p)), "nothing tells free and booked booths apart");
+  assert.ok((await exhibitors()).exhibitors.every(e => !e.boothNo), "no booth numbers in the exhibitor list");
+  ok(await OPS.req("PUT", "/api/admin/floorplans/public-display", {display: "secret"}), 400, "unknown option");
 
   ok(await OPS.req("PUT", "/api/admin/floorplans/public-display", {display: "names"}), 200, "back to names");
   assert.equal(by(await pub()).P2.approvedPublicName, "PT Contoh Tambang");

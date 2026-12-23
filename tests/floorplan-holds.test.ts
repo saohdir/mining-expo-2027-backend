@@ -28,7 +28,7 @@ test("Operations holds are bounded between 1h and 168h and have UTC expiry",()=>
   assert.equal(holdExpiryFromHours(now,168).toISOString(),"2026-11-15T02:00:00.000Z");
   for(const invalid of [0,-1,169,1.5,Number.NaN])assert.throws(()=>holdExpiryFromHours(now,invalid));
 });
-test("assignment of held inventory requires all and only accepted request units, unexpired",()=>{
+test("confirming held booths requires all and only the chosen booths, unexpired",()=>{
   const holds=[
     {boothUnitId:"a",boothRequestId:"customer-1",expiresAt:new Date("2026-11-08T03:00:00Z")},
     {boothUnitId:"b",boothRequestId:"customer-1",expiresAt:new Date("2026-11-08T04:00:00Z")}
@@ -64,7 +64,7 @@ test("publish checks blockers, remaps bookings automatically, keeps row version 
 test("hold creation and release are staff-only and atomic, customer preference does not hold",()=>{
   const route=read("src/app/api/admin/booth-requests/[id]/holds/route.ts");
   assert.match(route,/admin\(\["SUPER_ADMIN", "OPERATIONS"\]\)/);
-  assert.match(route,/OFFER_NOT_ACCEPTED/);
+  assert.match(route,/HOLD_NOT_ALLOWED/);
   assert.match(route,/Prisma\.TransactionIsolationLevel\.Serializable/);
   assert.match(route,/tx\.boothUnit\.updateMany/);
   assert.match(route,/tx\.boothHold\.create/);
