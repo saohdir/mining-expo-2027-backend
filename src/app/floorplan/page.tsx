@@ -4,7 +4,7 @@ import {PageHero} from "../components/PageHero";
 
 export const metadata: Metadata = {
   title: "Exhibition floorplan | IMDX 2027",
-  description: "Published booth map for the Indonesia Mining & Downstream Industries Exhibition 2027, JIEXPO Jakarta. Contact the exhibition PIC to rent a booth.",
+  description: "Published booth map for the Indonesia Mining & Downstream Industries Exhibition 2027, JIEXPO Jakarta. Sign in to contact the exhibition PIC and rent a booth.",
   alternates: {canonical: "/floorplan"}
 };
 export default function PublicFloorplanPage() {

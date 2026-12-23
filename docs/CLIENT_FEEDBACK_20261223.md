@@ -3,7 +3,7 @@
 ## What changed
 | Area | Behaviour |
 | --- | --- |
-| Booths | No online booth request. The exhibitors page, the floorplan and the account Booth tab show the exhibition PIC with WhatsApp and WeChat. Name, number and ID are edited in CMS → Exhibition → Booth PIC contact (Super Admin, Sales); an empty field is hidden, and with both channels empty visitors are sent to the contact form. |
+| Booths | No online booth request. The exhibitors page, the floorplan and the account Booth tab show the exhibition PIC with WhatsApp and WeChat, only to customers who are signed in with complete details. Other visitors are asked to sign in or register first and return to the booth they chose; the public API never sends them the contact. Name, number and ID are edited in CMS → Exhibition → Booth PIC contact (Super Admin, Sales); an empty field is hidden, and with both channels empty visitors are sent to the contact form. |
 | Booth bookings | Staff record a booking for a customer account in CMS → Booth bookings, then continue with quotation, invoice, payment and assignment as before. A company without an account can be entered as "Booked by" on the floorplan. |
 | Registration | Four steps: full details, email code, WhatsApp code (by WhatsApp or SMS), password. Accounts created earlier complete missing details before their next registration. |
 | Paid conferences | The customer chooses Midtrans (seat and QR pass confirmed automatically) or manual bank transfer (confirmed by Finance). Without a Midtrans key only the bank transfer is offered. |

@@ -11,17 +11,25 @@ const size = (u: Unit) => u.lengthM && u.widthM ? `${u.lengthM} by ${u.widthM} m
 export const accessibleName = (u: Unit) => [u.code, size(u), u.areaSqm + " square metres", u.status === "AVAILABLE" && u.categoryName ? "available, " + u.categoryName : who(u)].filter(Boolean).join(", ");
 
 /** Public, read-only published map (FR-015/104/105/106/108/109, AT-091/092). Selecting an
- * AVAILABLE unit shows how to contact the exhibition PIC; booths are not requested or reserved online. */
+ * AVAILABLE unit asks visitors to sign in or register and then shows the exhibition PIC contact; ?floor=&booth= reopens the
+ * booth they chose. Booths are not requested or reserved online. */
 export function FloorplanViewer() {
   const [plan, setPlan] = useState<Plan | null>(null), [err, setErr] = useState("");
   const [q, setQ] = useState(""), [hall, setHall] = useState(""), [zone, setZone] = useState(""), [onlyAvailable, setOnlyAvailable] = useState(false);
   const [view, setView] = useState<"map" | "list">("map"), [zoom, setZoom] = useState(1), [pan, setPan] = useState({x: 0, y: 0}), [focus, setFocus] = useState<Unit | null>(null);
   const drag = useRef<{x: number; y: number; px: number; py: number} | null>(null);
-  // In the list, the detail panel sits below a long table: bring it into view.
+  // The detail panel sits below the map or a long table: bring it into view.
   const detail = useRef<HTMLElement | null>(null);
-  useEffect(() => { if (focus && view === "list") detail.current?.scrollIntoView({block: "center"}); }, [focus, view]);
+  useEffect(() => { if (focus) detail.current?.scrollIntoView({block: view === "list" ? "center" : "nearest"}); }, [focus, view]);
   const [floor, setFloor] = useState("");
-  useEffect(() => { fetch("/api/public/floorplan" + (floor ? "?floor=" + encodeURIComponent(floor) : ""), {cache: "no-store"}).then(r => r.json()).then(p => { setPlan(p); setFocus(null); setHall(""); setZone(""); }).catch(() => setErr("Floorplan is temporarily unavailable.")); }, [floor]);
+  const linked = useRef<{floor: string; booth: string} | null>(null);
+  useEffect(() => {
+    // First load only: a link such as /floorplan?floor=…&booth=… (used after signing in) opens that booth again.
+    const q = new URLSearchParams(window.location.search), first = !linked.current;
+    if (first) linked.current = {floor: q.get("floor") || "", booth: q.get("booth") || ""};
+    const wanted = floor || (first ? linked.current!.floor : "");
+    fetch("/api/public/floorplan" + (wanted ? "?floor=" + encodeURIComponent(wanted) : ""), {cache: "no-store"}).then(r => r.json()).then((p: Plan) => { setPlan(p); setFocus((first && p.units?.find(u => u.id === linked.current!.booth)) || null); setHall(""); setZone(""); }).catch(() => setErr("Floorplan is temporarily unavailable."));
+  }, [floor]);
   const units = useMemo(() => (plan?.units || []).filter(u => (!hall || u.hall === hall) && (!zone || u.zone === zone) && (!onlyAvailable || u.status === "AVAILABLE") &&
     (!q || (u.code + " " + (u.approvedPublicName || "") + " " + (u.categoryName || "")).toLowerCase().includes(q.toLowerCase()))), [plan, hall, zone, onlyAvailable, q]);
   if (err) return <p role="alert">{err}</p>;
@@ -69,8 +77,8 @@ export function FloorplanViewer() {
         <td>{u.status === "AVAILABLE" && <button type="button" className="ghost" aria-label={"Contact the PIC about booth " + u.code} onClick={() => setFocus(u)}>Contact PIC</button>}</td></tr>)}</tbody></table></div>}
     {focus && <aside ref={detail} className="floorplan-detail" aria-live="polite"><h3>Booth {focus.code}</h3><p>{[focus.hall && "Hall " + focus.hall, focus.zone && "Zone " + focus.zone, focus.dimensionLabel, focus.areaSqm + " m²", focus.category].filter(Boolean).join(" · ")}</p>
       <p><strong>{focus.status === "AVAILABLE" ? "Available" : who(focus)}</strong></p>
-      {focus.status === "AVAILABLE" ? <BoothContact booth={focus.code} /> : <p className="micro">This booth is no longer available.</p>}
+      {focus.status === "AVAILABLE" ? <BoothContact booth={focus.code} returnTo={`/floorplan?floor=${plan.id}&booth=${focus.id}`} /> : <p className="micro">This booth is no longer available.</p>}
     </aside>}
-    {!(focus && focus.status === "AVAILABLE") && <BoothContact title="Interested in a booth?" />}
+    {!(focus && focus.status === "AVAILABLE") && <BoothContact title="Interested in a booth?" returnTo={plan.id ? "/floorplan?floor=" + plan.id : "/floorplan"} />}
   </section>;
 }

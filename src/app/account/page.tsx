@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import {BoothContact} from "../components/BoothContact";
+import {safeNextPage} from "@/lib/return-page";
 import {ConferencePayment} from "./ConferencePayment";
 import {InvoicePanel,type CustomerInvoice} from "./InvoicePanel";
 import {AccountSecurity,AttendanceHistory} from "./AccountSecurity";
@@ -33,8 +34,9 @@ export default function AccountPage(){
  const [area,setArea]=useState("18"),[conference,setConference]=useState(""),[online,setOnline]=useState(false);
  const reload=useCallback(async()=>{const results=await Promise.allSettled([request("/api/customer/me"),request("/api/public/events"),request("/api/customer/invoices"),request("/api/customer/passes")]);if(results[0].status==="fulfilled")setMe(results[0].value);else setMe(null);if(results[1].status==="fulfilled")setEvents(results[1].value.events||[]);if(results[2].status==="fulfilled")setInvoices(results[2].value);if(results[3].status==="fulfilled")setPasses(results[3].value);setLoading(false)},[]);
  // AT-057 / NFR-31: keep the selected conference/tab across sign-in and OTP; restore once signed in.
- useEffect(()=>{try{const q=new URLSearchParams(window.location.search);const unit=q.get("request"),conf=q.get("conference"),t=q.get("tab")||(window.location.hash==="#booth"?"booth":"");if(unit||t||conf)sessionStorage.setItem("imdx-intent",JSON.stringify({conf,tab:unit?"booth":conf?"conference":t}))}catch{}},[]);
- useEffect(()=>{if(!me)return;try{const raw=sessionStorage.getItem("imdx-intent");if(!raw)return;sessionStorage.removeItem("imdx-intent");const intent=JSON.parse(raw) as {conf?:string|null;tab?:string};
+ useEffect(()=>{try{const q=new URLSearchParams(window.location.search);const unit=q.get("request"),conf=q.get("conference"),t=q.get("tab")||(window.location.hash==="#booth"?"booth":"");const next=safeNextPage(q.get("next"));if(unit||t||conf||next)sessionStorage.setItem("imdx-intent",JSON.stringify({next,conf,tab:unit?"booth":conf?"conference":t}))}catch{}},[]);
+ useEffect(()=>{if(!me)return;try{const raw=sessionStorage.getItem("imdx-intent");if(!raw)return;sessionStorage.removeItem("imdx-intent");const intent=JSON.parse(raw) as {next?:string|null;conf?:string|null;tab?:string};
+   const next=safeNextPage(intent.next);if(next){window.location.replace(next);return}
    if(intent.conf&&/^[0-9a-f-]{36}$/.test(intent.conf))setConference(intent.conf);
    if(intent.tab)setTab(intent.tab as typeof tab);}catch{}
  // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -110,7 +112,7 @@ export default function AccountPage(){
        {selectedConference?.registrationState==="FULL"&&<button type="button" className="ghost" disabled={busy} onClick={()=>void doAction(()=>send("/api/customer/waitlist",{conferenceId:selectedConference.id}),"You are on the waitlist. This is not a booking; the organizer will contact you if a seat is released.")}>Join waitlist</button>}</form>:<p>Conference registration has not been published by the organizer yet.</p>}
     </section>}
     {tab==="booth"&&<section><h2>Exhibit at IMDX 2027</h2><p>To rent a booth, contact our exhibition PIC. See the <a href="/floorplan">floorplan</a> for the booths that are still available. Bookings recorded by the organizer appear here.</p>
-     <BoothContact/>
+     {participantComplete(me)?<BoothContact/>:<ParticipantSection p={me} onSaved={()=>void reload()} intro="Complete these details to see the contact of our exhibition PIC."/>}
      {team.estimator&&<div><label>Area for a price estimate (m²)<input type="number" step="1" min="1" max="10000" value={area} onChange={e=>setArea(e.target.value)}/></label><FeeEstimate area={area}/></div>}
      {me.requests.map(x=>{const offer=x.offers[0];return <article className="booth-customer-card" key={x.id}>
        <div className="booth-card-top"><div><p className="eyebrow">BOOTH BOOKING / {x.id.slice(0,8)}</p><h3>Requested {x.requestedAreaSqm} m²</h3></div><span className="status">{x.status.replaceAll("_"," ")}</span></div>
