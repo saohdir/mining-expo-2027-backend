@@ -36,8 +36,8 @@ export default function GroupsAdmin() {
       <div className="cms-row-actions"><button className="cms-small" onClick={() => void review(g, "CONFIRMED")}>Confirm waiting delegates</button><button className="ghost cms-small" onClick={() => void review(g, "REJECTED")}>Reject waiting delegates</button></div>
     </article>)}
     <h2>Booth representatives</h2>
-    {staff && <p className="micro">Limit per confirmed booth: {staff.limit} (EXHIBITOR_STAFF_LIMIT).</p>}
+    {staff && <p className="micro">Limit per paid booth: {staff.limit} (EXHIBITOR_STAFF_LIMIT). Open a booking to invite people and manage their QR passes.</p>}
     <table className="cms-table"><thead><tr><th>Booking</th><th>Name</th><th>Email</th><th>Status</th><th>Invited (WIB)</th></tr></thead><tbody>
-      {staff?.staff.map(s => <tr key={s.id}><td>{s.boothRequestId.slice(0, 8)}</td><td>{s.fullName}</td><td>{s.email}</td><td>{s.status}</td><td>{new Date(s.createdAt).toLocaleString("en-GB", {timeZone: "Asia/Jakarta"})}</td></tr>)}</tbody></table>
+      {staff?.staff.map(s => <tr key={s.id}><td><a href={"/admin/booths?request=" + s.boothRequestId}>{s.boothRequestId.slice(0, 8)}</a></td><td>{s.fullName}</td><td>{s.email}</td><td>{s.status}</td><td>{new Date(s.createdAt).toLocaleString("en-GB", {timeZone: "Asia/Jakarta"})}</td></tr>)}</tbody></table>
   </main>;
 }

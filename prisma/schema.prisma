@@ -315,6 +315,10 @@ model BoothRequest {
   status BoothRequestStatus @default(NEW)
   offeredAreaSqm Decimal? @db.Decimal(10,1)
   originalFloorplanId String?
+  /// Booths are paid manually through the PIC; staff record it here. NULL = not paid yet.
+  paidAt DateTime?
+  paidBy String?
+  paymentNote String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   assignments BoothAssignment[]

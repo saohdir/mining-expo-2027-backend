@@ -2,12 +2,13 @@
 import {useEffect, useMemo, useState} from "react";
 import CmsStatus from "../components/CmsStatus";
 import {RecordBooking} from "./RecordBooking";
+import {BoothStaff} from "./BoothStaff";
 import {BoothDocuments,type BoothDocument} from "./BoothDocuments";
 import {useConfirm} from "../components/Confirm";
 
 type Offer = {id:string;revision:number;offeredUnits:{code:string}[];offeredUnitIds:string[];quotedPriceMinor:string;acceptedAt:string|null};
 type Unit = {id:string;code:string;hall:string|null;areaSqm:string;status:string};
-type Booth = {id:string;accountId:string;status:string;requestedAreaSqm:string;preferredUnitIds:string[];notes:string|null;invoices:{id:string;number:string;status:string}[];documents:BoothDocument[];account:{email:string|null;profile:{fullName:string;organization:string|null}|null};companySnapshot?:{name?:string|null;customSize?:string|null;products?:string|null}|null;floorplan:{title:string;versionNo:number;status:string;units:Unit[]};offers:Offer[];assignments:{id:string;boothUnit:{code:string;hall:string|null}}[]};
+type Booth = {id:string;accountId:string;status:string;paidAt:string|null;paymentNote:string|null;requestedAreaSqm:string;preferredUnitIds:string[];notes:string|null;invoices:{id:string;number:string;status:string}[];documents:BoothDocument[];account:{email:string|null;profile:{fullName:string;organization:string|null}|null};companySnapshot?:{name?:string|null;customSize?:string|null;products?:string|null}|null;floorplan:{title:string;versionNo:number;status:string;units:Unit[]};offers:Offer[];assignments:{id:string;boothUnit:{code:string;hall:string|null}}[]};
 type Actor = {role:string;email:string};
 type HoldView={id:string;status:string;expiresAt:string;endedAt:string|null;boothUnit:{code:string;hall:string|null}};
 
@@ -60,6 +61,7 @@ export default function BoothManagement(){
   const selected=useMemo(()=>records.find(r=>r.id===id)||null,[records,id]);
   const canRecord=actor?.role==="SALES"||actor?.role==="OPERATIONS"||actor?.role==="SUPER_ADMIN";
   const canAssign=actor?.role==="OPERATIONS"||actor?.role==="SUPER_ADMIN";
+  const canMarkPaid=actor?.role==="FINANCE"||actor?.role==="SUPER_ADMIN";
   const latest=selected?.offers[0];
   const invoice=selected?.invoices[0];
   const open=Boolean(selected&&OPEN.includes(selected.status)&&!selected.assignments.length);
@@ -112,6 +114,14 @@ export default function BoothManagement(){
     if(!selected)throw Error("Select a booking.");
     return api("/api/admin/booth-requests/"+selected.id+"/assign","POST",{unitIds:units,reason:reason.trim(),approvedForPublic:publicName,...(areaDiffers?{areaOverrideReason:areaReason.trim()}:{})});
   };
+  const setPaid=async(paid:boolean)=>{
+    if(!selected)return;
+    const id=selected.id,ok=await ask(paid?{title:"Mark this booth as paid?",tone:"info",confirmLabel:"Yes, mark as paid",
+      changes:["The booking shows as paid.","QR passes for the booth staff become available, if this feature is switched on."],impact:["Check first that the money arrived in the organizer's bank account."],reason:{min:8,placeholder:"e.g. Transfer received on 12 January"}}
+      :{title:"Mark this booth as not paid?",tone:"danger",confirmLabel:"Yes, not paid",
+      changes:["The booking shows as not paid yet."],impact:["QR passes of the booth staff stop working now. They get new passes when the booth is marked as paid again."],reason:{min:8}});
+    if(ok)void run(()=>api("/api/admin/booth-requests/"+id+"/payment","POST",{paid,reason:ok.reason}),paid?"Marked as paid.":"Marked as not paid. Booth staff passes no longer work.");
+  };
   const takeBack=async()=>{
     if(!selected)return;
     const id=selected.id,ok=await ask({title:"Take the booths back from this customer?",tone:"danger",confirmLabel:"Yes, take back",
@@ -141,6 +151,7 @@ export default function BoothManagement(){
         {filtered.map(record=><button type="button" key={record.id} aria-pressed={id===record.id}
           className={"booth-admin-record"+(id===record.id?" selected":"")} onClick={()=>updateSelection(record)}>
           <span className="booth-admin-record-top"><strong>{record.account.profile?.fullName||record.account.email||"Customer"}</strong><CmsStatus domain="Booth request" value={record.status}/></span>
+          {(record.status==="CONFIRMED"||record.paidAt)&&<span><CmsStatus domain="Payment" value={record.paidAt?"PAID":"NOT_PAID"}/></span>}
           <span>{companyOf(record)||record.account.email||"—"}</span>
           <span className="micro">{record.requestedAreaSqm} m² · floorplan v{record.floorplan.versionNo} · {record.id.slice(0,8)}</span>
         </button>)}
@@ -157,6 +168,7 @@ export default function BoothManagement(){
           <div className="imdx-cms-booth-status-row" aria-label="Booking state by domain">
             <CmsStatus domain="Booth request" value={selected.status}/>
             <CmsStatus domain="Assignment" value={selected.assignments.length?"ASSIGNED":"NOT_ASSIGNED"}/>
+            {(selected.status==="CONFIRMED"||selected.paidAt)&&<CmsStatus domain="Payment" value={selected.paidAt?"PAID":"NOT_PAID"}/>}
           </div>
           <div className="imdx-cms-booth-compare is-two" aria-label="Recorded versus confirmed booth">
             <article><span className="eyebrow">01 / RECORDED</span><h3>{selected.requestedAreaSqm} m²</h3>
@@ -198,6 +210,11 @@ export default function BoothManagement(){
                 <button type="button" className="ghost" disabled={saving||!holds.some(h=>h.status==="ACTIVE")||holdReason.trim().length<8} onClick={()=>void run(()=>api("/api/admin/booth-requests/"+selected.id+"/holds","DELETE",{reason:holdReason.trim()}),"The reservation was released.")}>Release reservation</button>
               </div>
           </details>}
+          {(selected.status==="CONFIRMED"||selected.paidAt)&&<div className="booth-admin-actions" data-testid="booth-payment"><h3>Payment</h3>
+            <p>{selected.paidAt?"Paid. Marked on "+wib(selected.paidAt)+(selected.paymentNote?" · "+selected.paymentNote:""):"Not paid yet"}</p>
+            <p className="micro">Booths are paid manually through the PIC. {canMarkPaid?"Mark the booth as paid once the money arrived.":"Finance or Super Admin marks the booth as paid."}</p>
+            {canMarkPaid&&<button type="button" className={selected.paidAt?"ghost":undefined} disabled={saving} onClick={()=>void setPaid(!selected.paidAt)}>{selected.paidAt?"Mark as not paid":"Mark as paid"}</button>}</div>}
+          {selected.status==="CONFIRMED"&&<BoothStaff key={"staff-"+selected.id+selected.paidAt} bookingId={selected.id}/>}
           {!["CANCELLED","REJECTED"].includes(selected.status)&&<BoothDocuments key={selected.id} bookingId={selected.id} documents={selected.documents} visible={selected.status==="CONFIRMED"} onChanged={note=>load(selected.id).then(()=>setMessage(note))}/>}
           {canAssign&&(selected.assignments.length>0||selected.status==="CONFIRMED")&&<div className="booth-admin-actions"><h3>Wrong customer or booth?</h3>
             <p className="micro">Take the booths back, then confirm the right ones or cancel the booking.</p>

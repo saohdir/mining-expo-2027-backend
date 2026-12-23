@@ -255,7 +255,7 @@ Frontend is static HTML (`mining-expo-2027-demo`), English only, no CMS binding.
 | FR | Priority | Status | Evidence | Remaining / approval |
 | --- | --- | --- | --- | --- |
 | FR-157 | P1 | VERIFIED | session zones, zone pass, WRONG_ZONE at other gates, `bySession` report (E2E) | Operations defines session gates |
-| FR-156 | P1 | VERIFIED (flag) | booth representative invites, limit, own account + pass, revoke (E2E) | PO approves policy + `EXHIBITOR_STAFF_LIMIT` |
+| FR-156 | P1 | VERIFIED (flag) | booth representative invites after booth payment, limit, own account + pass, pause/revoke, staff hand-over (E2E) | PO approves policy + `EXHIBITOR_STAFF_LIMIT` |
 | FR-059 | P1 | REMOVED from portal (owner, 9 Nov 2026; flag off) | group delegate invitations, seat check on accept, group review + passes; configurable group-discount tiers as DISCOUNT invoice lines (E2E, UT) | discount rates set in Invoice Taxes & Fees when approved |
 | FR-154 | P1 | VERIFIED (flag); CSV pre-registration REMOVED (owner, 23 Dec 2026) | badge PDF, scheduled mailouts with maker-checker, attendance reconciliation (E2E, UT) | — |
 | FR-032 | P2 | VERIFIED (config) | signed CRM webhook via outbox, retry, idempotency (E2E, UT) | choose CRM + endpoint |
