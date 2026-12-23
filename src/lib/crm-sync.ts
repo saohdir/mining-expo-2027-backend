@@ -2,13 +2,13 @@ import {createHmac} from "node:crypto";
 import type {Prisma, PrismaClient} from "@prisma/client";
 
 /** FR-032 (P2): optional CRM synchronisation through the outbox (idempotent, retried with backoff by the worker).
- * Disabled unless CRM_WEBHOOK_URL is set; only entities listed in CRM_SYNC_ENTITIES (default LEAD) are sent.
+ * Disabled unless CRM_WEBHOOK_URL is set; only entities listed in CRM_SYNC_ENTITIES (default BOOTH_REQUEST) are sent.
  * No third-party SDK: a signed JSON webhook the organizer's CRM/integration platform receives. */
-export const CRM_ENTITIES = ["LEAD", "BOOTH_REQUEST", "ENROLLMENT"] as const;
+export const CRM_ENTITIES = ["BOOTH_REQUEST", "ENROLLMENT"] as const;
 export type CrmEntity = typeof CRM_ENTITIES[number];
 export function crmEnabledFor(entity: CrmEntity) {
   if (!process.env.CRM_WEBHOOK_URL) return false;
-  return (process.env.CRM_SYNC_ENTITIES || "LEAD").split(",").map(s => s.trim().toUpperCase()).includes(entity);
+  return (process.env.CRM_SYNC_ENTITIES || "BOOTH_REQUEST").split(",").map(s => s.trim().toUpperCase()).includes(entity);
 }
 export async function enqueueCrm(tx: Prisma.TransactionClient, entity: CrmEntity, id: string, event: string) {
   if (!crmEnabledFor(entity)) return;
@@ -26,10 +26,6 @@ export const crmSignature = (secret: string, timestamp: string, body: string) =>
 
 /** Minimal, purpose-limited records (no notes, IP hashes, passwords or payment data). */
 export async function crmRecord(db: PrismaClient, entity: CrmEntity, id: string) {
-  if (entity === "LEAD") {
-    const l = await db.lead.findUnique({where: {id}});
-    return l && {type: l.leadType, name: l.name, email: l.email, company: l.company, phone: l.phone, message: l.message, status: l.status, consentVersion: l.consentVersion, consentAt: l.consentAt, utm: {source: l.utmSource, medium: l.utmMedium, campaign: l.utmCampaign}, createdAt: l.createdAt};
-  }
   if (entity === "BOOTH_REQUEST") {
     const b = await db.boothRequest.findUnique({where: {id}, include: {account: {select: {email: true, profile: {select: {fullName: true, organization: true}}}}}});
     return b && {company: (b.companySnapshot as {name?: string}).name, contactName: b.account.profile?.fullName, email: b.account.email, organization: b.account.profile?.organization, requestedAreaSqm: Number(b.requestedAreaSqm), status: b.status, createdAt: b.createdAt};

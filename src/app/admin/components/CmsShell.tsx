@@ -91,8 +91,7 @@ const navGroups:Group[]=[
   {title:"Website",items:[
     {label:"Pages & layout",href:"/admin/pages",icon:"floorplan",roles:WEB},
     {label:"Website content",href:"/admin/content",icon:"file",roles:WEB},
-    {label:"Event gallery",href:"/admin/gallery",icon:"box",roles:WEB},
-    {label:"Lead inbox",href:"/admin/leads",icon:"bell",roles:["SUPER_ADMIN","SALES","OPERATIONS"]}
+    {label:"Event gallery",href:"/admin/gallery",icon:"box",roles:WEB}
   ]},
   {title:"Insights",items:[
     {label:"Reports & exports",href:"/admin/reports",icon:"chart",roles:["SUPER_ADMIN","SALES","FINANCE","OPERATIONS","VIEWER"]},

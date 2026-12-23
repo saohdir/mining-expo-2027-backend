@@ -33,7 +33,7 @@ export function BoothContact({booth, title = "Contact the exhibition PIC", retur
       : c?.available ? <div className="booth-pic-actions">
         {c.whatsappUrl && <a className="booth-pic-wa" href={c.whatsappUrl + "?text=" + encodeURIComponent(text)} target="_blank" rel="noopener noreferrer"><Icon d="M4 20l1.4-4.2A8 8 0 1 1 8.4 18.7zM9 9.5c.4 2.6 2.9 5 5.5 5.5" /><span>Chat on WhatsApp<small>{c.whatsapp}</small></span></a>}
         {c.wechatId && <button type="button" className="booth-pic-wechat ghost portal-plain" onClick={() => void copy()}><Icon d="M9 4a6 5 0 0 0-4 8.7L4.5 15l2.5-1.200A6 5 0 1 0 9 4zM15 10a5.5 4.5 0 1 0 1.8 8.7L19 20l-.4-2A4.5 4.5 0 0 0 15 10z" /><span>Copy WeChat ID<small>{c.wechatId}</small></span></button>}
-      </div> : <p role="status">The PIC contact has not been published yet. Please use our <a href="/contact/">contact form</a>.</p>}
+      </div> : <p role="status">The PIC contact has not been published yet. Please use the details on our <a href="/contact/">contact page</a>.</p>}
     {copied && <p role="status">{copied}</p>}
   </section>;
 }

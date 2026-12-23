@@ -44,6 +44,14 @@ export default function AccountPage(){
   void request("/api/customer/online-payment/sync",{method:"POST"}).then(async(d:{payments:{status:string}[]})=>{const st=d.payments[0]?.status;await reload();setMessage(st==="PAID"?"Payment received. Your conference seat is confirmed.":st==="REVIEW"?"Payment received. The organizer is checking it and will confirm your booking.":st==="EXPIRED"||st==="FAILED"?"The online payment was not completed. You can try again or pay by bank transfer.":"Your payment is not confirmed yet. If you have already paid, this page updates within a few minutes.")}).catch(e=>setMessage(e instanceof Error?e.message:"The payment status could not be checked."))
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[me?.id]);
+ // A pass issued or withdrawn by the organizer shows up here without a refresh (passes are not sent by e-mail). Home has its own
+ // "QR pass is ready" line.
+ const signedIn=Boolean(me);
+ useEffect(()=>{if(!signedIn||!passes)return;const known=new Set(passes.passes.map(p=>p.passId));let live=true;
+  const check=async()=>{if(document.visibilityState!=="visible")return;const {ids}=await request("/api/customer/passes?ids=1").catch(()=>({ids:null})) as {ids:string[]|null};
+   if(!live||!ids||(ids.length===known.size&&ids.every(id=>known.has(id))))return;await reload();if(tab!=="overview"&&ids.some(id=>!known.has(id)))setMessage("Your new QR pass is ready in My pass.")};
+  const timer=setInterval(()=>void check(),15000),onShow=()=>void check();document.addEventListener("visibilitychange",onShow);
+  return()=>{live=false;clearInterval(timer);document.removeEventListener("visibilitychange",onShow)}},[signedIn,passes,reload,tab]);
  // Sign-in popup on the public website: /account?embed=1 is shown in an iframe; once signed in, the parent page is told where to go.
  const [embed,setEmbed]=useState(false);
  useEffect(()=>{setEmbed(new URLSearchParams(window.location.search).get("embed")==="1"&&window.parent!==window)},[]);
@@ -79,13 +87,14 @@ export default function AccountPage(){
       <div className="portal-greet-tools"><button type="button" className="ghost portal-mobile-only" onClick={()=>setTab("profile")} aria-label="Profile"><PIcon name="user"/></button><button type="button" className="ghost portal-mobile-only" onClick={()=>setTab("documents")} aria-label="Documents"><PIcon name="doc"/></button></div></header>
     {message&&<div className="notice" role="status">{message}</div>}
     {tab==="overview"&&<>
+      {Boolean(passes?.passes.length)&&<div className="notice pass-ready" data-testid="pass-ready"><span>{passes!.passes.length>1?`Your ${passes!.passes.length} QR passes are ready.`:"Your QR pass is ready."}</span><button type="button" onClick={()=>setTab("visit")}>Open My pass</button></div>}
       <ActionNeeded me={me} invoices={invoices?.invoices||[]} go={t=>setTab(t as typeof tab)}/>
       <section aria-labelledby="exp-h"><h2 id="exp-h">Event experience</h2><p className="micro">Follow each journey step by step. Paid conferences can be paid online or by bank transfer.</p>
       <Journeys me={me} hasExpoPass={Boolean(passes?.passes.some(p=>p.entitlement==="EXPO_ENTRY"))} invoices={invoices?.invoices||[]} go={t=>setTab(t as typeof tab)}/>
       </section>
       <div className="portal-two"><PrepChecklist items={prepItems(me,Boolean(passes?.passes.some(p=>p.entitlement==="EXPO_ENTRY")),invoices?.invoices||[])} go={t=>setTab(t as typeof tab)}/><RecentUpdates go={t=>setTab(t as typeof tab)}/></div>
       </>}
-    {tab==="visit"&&<section><h2>My pass</h2><p>Each visitor has a personal QR pass. Show it at the entrance gate; staff scan it to admit you.</p>
+    {tab==="visit"&&<section><h2>My pass</h2><p>Each visitor has a personal QR pass. It appears here as soon as it is issued. Show it at the entrance gate; staff scan it to admit you.</p>
       {me.enrollments.filter(x=>x.type==="VISITOR").map(r=><div className="record" key={r.id}><strong>Visitor registration</strong><span className="status">{r.status}</span></div>)}
       {me.enrollments.every(x=>x.type!=="VISITOR")&&<ParticipantSection p={me} onSaved={()=>void reload()} intro="Complete these details to receive your personal exhibition visitor pass."/>}
       {me.enrollments.every(x=>x.type!=="VISITOR")&&<button disabled={busy||!event||!participantComplete(me)} onClick={()=>void doAction(()=>send("/api/customer/registrations",{eventCode:event?.code,kind:"VISITOR",consent:true}),"Registration submitted.")}>Register as exhibition visitor</button>}

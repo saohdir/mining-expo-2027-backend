@@ -15,7 +15,7 @@ const LABEL: Record<string, string> = {
   BANK_TRANSFER_VERIFIED: "Payment verified by Finance", BANK_TRANSFER_APPROVED: "Payment verified by Finance", PAYMENT_REVERSAL: "Payment verification undone",
   PAYMENT_REFUND: "Refund recorded", INVOICE_CANCELLED: "Invoice cancelled", PAYMENT_PROOF_SUBMITTED: "Transfer proof submitted", PAYMENT_PROOF_REJECTED: "Transfer proof not matched",
   ONLINE_PAYMENT_RECEIVED: "Online payment received", ONLINE_PAYMENT_STARTED: "Online payment started",
-  PASS_REVOKED: "Event pass revoked", PASS_REISSUED: "New event pass issued"
+  PASS_REVOKED: "Event pass revoked", PASS_REISSUED: "New event pass issued", PASS_ISSUED_BY_STAFF: "QR pass issued"
 };
 export async function GET() {
   try {
