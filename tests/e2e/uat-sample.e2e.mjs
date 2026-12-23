@@ -4,7 +4,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {PrismaClient} from "@prisma/client";
-import {adminLogin, customerSignup, Client} from "./lib.mjs";
+import {adminLogin, customerSignup, recordBooth, Client} from "./lib.mjs";
 
 const db = new PrismaClient();
 const run = Date.now().toString(36);
@@ -31,8 +31,8 @@ test("sample data makes visitor, conference and booth flows usable", async () =>
   ok(await c.post("/api/customer/manual-payment-request", {enrollmentId: reg.body.id}), 201, "invoice request");
   const plan = (await anon.get("/api/public/floorplan")).body;
   const unit = plan.units.find(u => u.status === "AVAILABLE");
-  const booth = await c.post("/api/customer/booth-requests", {floorplanId: plan.id, preferredUnitIds: [unit.id], requestedAreaSqm: Number(unit.areaSqm), company: "Sample Customer Co", picName: "Test PIC", products: "Mining equipment", location: "INDOOR", consent: true});
-  ok(booth, 201, "booth request");
+  const booth = await recordBooth(await adminLogin("SALES"), c, {floorplanId: plan.id, preferredUnitIds: [unit.id], requestedAreaSqm: Number(unit.areaSqm), company: "Sample Customer Co"});
+  ok(booth, 201, "booth booking recorded by Sales");
   const FIN = await adminLogin("FINANCE");
   const me = (await c.get("/api/customer/me")).body;
   const inv = await FIN.post("/api/admin/invoices", {accountId: me.id, enrollmentId: reg.body.id, items: [{description: "Conference seat (sample price)", quantity: 1, unitPriceMinor: "2500000"}]});

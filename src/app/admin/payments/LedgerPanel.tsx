@@ -6,6 +6,7 @@ type Ledger = {
   id: string; number: string; status: string; totalMinor: string;
   summary: {state: string; overdue: boolean; paidMinor: string; outstandingMinor: string; refundedMinor: string; pendingProofs: number};
   receipts: {id: string; source: string; status: string; amountMinor: string; transferredAt: string | null; approvalRequired: boolean; submittedBy: string | null; verifiedBy: string | null; decisionReason?: string | null; payerName?: string | null; hasProof: boolean; createdAt: string}[];
+  onlinePayments: {orderId: string; status: string; amountMinor: string; paymentType: string | null; note: string | null; paidAt: string | null; createdAt: string}[];
   adjustments: {id: string; type: string; transferId: string | null; amountMinor: string; reason: string; createdAt: string}[];
   deliveries: {id: string; channel: string; destinationMasked: string; status: string; createdAt: string; sentAt: string | null}[];
 };
@@ -41,11 +42,14 @@ export function LedgerPanel({invoiceId, me, onChanged}: {invoiceId: string; me: 
     <p className="micro">Customer view: <strong>{l.summary.state.replaceAll("_", " ")}</strong>{l.summary.overdue ? " · OVERDUE" : ""} · refunded {rp(l.summary.refundedMinor)}</p>
     <table className="cms-table"><thead><tr><th>Entry</th><th>Amount</th><th>Status</th><th>Date</th><th /></tr></thead><tbody>
       {l.receipts.map(r => <tr key={r.id}>
-        <td>{r.source === "CUSTOMER_PROOF" ? "Customer proof" : "Finance receipt"}{r.approvalRequired ? " (needs 2nd approval)" : ""}{r.payerName ? " · " + r.payerName : ""}</td>
+        <td>{r.source === "CUSTOMER_PROOF" ? "Customer proof" : r.source === "MIDTRANS" ? "Online payment (Midtrans)" : "Finance receipt"}{r.approvalRequired ? " (needs 2nd approval)" : ""}{r.payerName ? " · " + r.payerName : ""}</td>
         <td>{rp(r.amountMinor)}</td><td>{r.status.replaceAll("_", " ")}{r.decisionReason ? " — " + r.decisionReason : ""}</td><td>{wib(r.transferredAt || r.createdAt)}</td>
         <td>{r.hasProof && finance && <a href={"/api/admin/manual-transfers/" + r.id + "/proof"} target="_blank" rel="noreferrer">View proof</a>}</td></tr>)}
       {l.adjustments.map(a => <tr key={a.id}><td>{a.type === "REVERSAL" ? "Correction (reversal)" : "Refund payout"}</td><td>−{rp(a.amountMinor)}</td><td>{a.reason}</td><td>{wib(a.createdAt)}</td><td /></tr>)}
     </tbody></table>
+    {l.onlinePayments.some(o => o.status === "REVIEW") && <p className="warning" role="alert">Midtrans received money that could not be applied to this invoice (see below). Refund it in the Midtrans dashboard, or record it here after checking.</p>}
+    {l.onlinePayments.some(o => o.status === "REFUNDED") && <p className="warning" role="alert">Midtrans reported a refund or chargeback. Record the correction in this ledger.</p>}
+    {l.onlinePayments.length > 0 && <><h4>Online payment attempts</h4><ul className="micro">{l.onlinePayments.map(o => <li key={o.orderId}>{o.status === "REVIEW" ? "NEEDS REVIEW" : o.status} · {rp(o.amountMinor)}{o.paymentType ? " · " + o.paymentType.replaceAll("_", " ") : ""}{o.note ? " · " + o.note.replaceAll("_", " ").toLowerCase() : ""} · {wib(o.paidAt || o.createdAt)} · order {o.orderId}</li>)}</ul></>}
     {finance && <div className="form-grid">
       <label>Reason / audit note (optional here; asked again when you confirm)<textarea value={reason} onChange={e => setReason(e.target.value)} maxLength={400} /></label>
       {pending.map(p => <div key={p.id} className="cms-row-actions">

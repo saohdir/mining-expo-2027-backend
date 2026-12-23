@@ -70,7 +70,8 @@ test("hold creation and release are staff-only and atomic, customer preference d
   assert.match(route,/tx\.boothHold\.create/);
   assert.match(route,/BOOTH_HOLD_RELEASED/);
   const customer=read("src/app/api/customer/booth-requests/route.ts");
-  assert.doesNotMatch(customer,/boothHold\.create/);
+  assert.doesNotMatch(customer,/boothHold\.create|boothRequest\.create/);
+  assert.match(customer,/BOOTH_VIA_PIC/);
 });
 test("worker expiry is audited and never releases an assigned booth",()=>{
   const code=read("src/lib/booth-hold-expiry.ts");

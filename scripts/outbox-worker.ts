@@ -7,6 +7,7 @@ import {writeHeartbeat} from "../src/lib/ops-health";
 import {dispatchMailouts, MAILOUT_FOOTER} from "../src/lib/mailouts";
 import {deliverWhatsApp, queueWhatsAppCopy} from "../src/lib/messaging";
 import {processPendingVideos} from "../src/lib/gallery";
+import {syncPendingPayments} from "../src/lib/midtrans";
 import {PrismaClient} from "@prisma/client";
 import nodemailer from "nodemailer";
 const db=new PrismaClient();
@@ -51,11 +52,12 @@ async function processJob(topic:string,p:Payload,dedupeKey=""){
  if(topic==="ENROLLMENT_REVIEWED"){const id=(p as Payload & {enrollmentId?:string}).enrollmentId;if(!id)throw Error("Registration id missing");const r=await db.enrollment.findUnique({where:{id},include:{account:true}});if(!r||!r.account.email)throw Error("Missing registration email");return deliver(r.account.email,"IMDX registration decision","Your "+r.type+" registration is now "+r.status+". Sign in to your dashboard: "+portal+"/account");}
  if(topic==="MANUAL_PAYMENT_REQUEST"){if(!p.id)throw Error("Missing payment request id");return deliver(toAdmin,"IMDX 2027 — manual invoice requested","A customer has requested manual bank-transfer billing. Open CMS to review and issue an invoice. Reference: "+p.id+"\n"+portal+"/admin");}
  if(topic==="PAYMENT_PROOF_UPLOADED"){if(!p.invoiceId)throw Error("Missing invoice id");return deliver(toAdmin,"IMDX 2027 — payment proof uploaded","A customer uploaded a transfer proof. It is NOT a payment confirmation. Verify against the bank statement in the CMS: "+portal+"/admin/payments");}
- if(["INVOICE_ISSUED","INVOICE_EMAIL_SEND","PAYMENT_VERIFIED","PAYMENT_CORRECTED","REFUND_RECORDED","BOOKING_CANCELLED","PAYMENT_PROOF_REJECTED"].includes(topic)){if(!p.invoiceId)throw Error("Missing invoice id");
+ if(["INVOICE_ISSUED","INVOICE_EMAIL_SEND","PAYMENT_VERIFIED","ONLINE_PAYMENT_RECEIVED","PAYMENT_CORRECTED","REFUND_RECORDED","BOOKING_CANCELLED","PAYMENT_PROOF_REJECTED"].includes(topic)){if(!p.invoiceId)throw Error("Missing invoice id");
  const inv=await db.invoice.findUnique({where:{id:p.invoiceId},include:{account:true}});if(!inv||!inv.account.email)throw Error("Invoice/customer email unavailable");
  const notice:Record<string,[string,string]>={PAYMENT_CORRECTED:["IMDX — payment record corrected","Finance corrected a payment entry on invoice "],REFUND_RECORDED:["IMDX — refund recorded","Finance recorded a refund on invoice "],BOOKING_CANCELLED:["IMDX — booking cancelled","Invoice "+""],PAYMENT_PROOF_REJECTED:["IMDX — transfer proof needs attention","Finance could not match a transfer proof for invoice "]};
  if(notice[topic])return deliver(inv.account.email,notice[topic][0],notice[topic][1]+inv.number+(topic==="BOOKING_CANCELLED"?" was cancelled.":"")+" Sign in to view the current status: "+portal+"/account");
  if(topic==="PAYMENT_VERIFIED")return deliver(inv.account.email,"IMDX — payment status updated","Finance has reviewed a manual transfer on your invoice "+inv.number+". Sign in to view your current confirmed balance: "+portal+"/account");
+ if(topic==="ONLINE_PAYMENT_RECEIVED")return deliver(inv.account.email,"IMDX — online payment received","We received your online payment for invoice "+inv.number+". Sign in to see your booking, receipt and pass: "+portal+"/account");
  return deliver(inv.account.email,"IMDX — invoice ready","Your IMDX 2027 invoice "+inv.number+" is ready in the secure customer portal. Sign in: "+portal+"/account\nNever transfer based on an unverified message alone.");
  }
  if(["PASS_REVOKED","PASS_REISSUED"].includes(topic)){const id=(p as Payload&{passId?:string}).passId;if(!id)throw Error("Missing pass id");const pass=await db.eventPass.findUnique({where:{id},include:{account:true}});if(!pass||!pass.account.email)throw Error("Pass/customer email unavailable");
@@ -84,6 +86,7 @@ async function main(){console.info("IMDX outbox worker launched");while(true){co
  {name:"export-jobs",run:()=>processExportJobs(db)},
  {name:"retention",run:()=>scheduledRetention(db)},
  {name:"mailouts",run:()=>dispatchMailouts(db)},
+ {name:"online-payments",run:()=>syncPendingPayments()},
  {name:"gallery-videos",run:()=>processPendingVideos(db)}
 ]);await writeHeartbeat(db,results).catch(()=>console.error("Heartbeat write failed"));await delay(Number(process.env.WORKER_INTERVAL_MS||20000))}}
 main().catch(e=>{console.error(e);process.exit(1)}).finally(()=>db.$disconnect());

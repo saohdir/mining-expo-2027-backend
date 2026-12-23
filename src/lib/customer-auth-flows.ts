@@ -3,6 +3,9 @@ import {db} from "./db";
 import {HttpError} from "./errors";
 import {hashToken, newOtp, otpHash, safeEmail} from "./security";
 import {sendMail, sendOtp} from "./mailer";
+import {sendSmsOtp, smsAvailable} from "./sms";
+import {sendWhatsAppOtp, whatsappOtpAvailable} from "./messaging";
+import {otpChannels} from "./app-settings";
 import {issueAuthToken, type TokenPurpose} from "./customer-auth";
 
 const portal = () => (process.env.PUBLIC_BASE_URL || "").replace(/\/$/, "");
@@ -17,12 +20,25 @@ export async function assertOtpBudget(email: string, ipHash: string) {
   if (byDest >= Number(process.env.OTP_DESTINATION_LIMIT_PER_HOUR || 5) || byIp >= Number(process.env.OTP_IP_LIMIT_PER_HOUR || 60))
     throw new HttpError(429, "OTP_RATE_LIMIT", "Too many verification attempts. Try again later.");
 }
-/** Creates a hashed REGISTER OTP challenge and emails the code. Never used for login. */
-export async function sendRegistrationOtp(accountId: string, email: string, ipHash: string) {
+/** Channels that can deliver the WhatsApp-number code right now (configured, and SMS not switched off in the CMS). */
+export async function phoneOtpChannels() {
+  return {whatsapp: whatsappOtpAvailable(), sms: (await otpChannels()).smsSwitch && smsAvailable()};
+}
+/** Creates a hashed REGISTER OTP challenge and emails the code. Never used for login. The WhatsApp number typed in step 1 travels
+ * with the challenge (newDestination) and is stored on the account only after its own code is confirmed in step 3. */
+export async function sendRegistrationOtp(accountId: string, email: string, ipHash: string, phone: string | null) {
   const id = randomUUID(), code = newOtp();
-  await db.otpChallenge.create({data: {id, accountId, channel: "EMAIL", destinationHash: hashToken(email), codeHash: otpHash(id, code), expiresAt: new Date(Date.now() + OTP_TTL_MS), purpose: "REGISTER", ipHash}});
+  await db.otpChallenge.create({data: {id, accountId, channel: "EMAIL", destinationHash: hashToken(email), codeHash: otpHash(id, code), expiresAt: new Date(Date.now() + OTP_TTL_MS), purpose: "REGISTER", newDestination: phone, ipHash}});
   try { await sendOtp(email, code); }
   catch { await db.otpChallenge.deleteMany({where: {id}}); throw new HttpError(503, "DELIVERY_UNAVAILABLE", "The verification email could not be sent. Try again shortly."); }
+  return id;
+}
+/** Registration step 3: sends the code for the WhatsApp number (by WhatsApp or SMS). */
+export async function sendRegistrationPhoneOtp(accountId: string, phone: string, channel: "WHATSAPP" | "SMS", ipHash: string) {
+  const id = randomUUID(), code = newOtp();
+  await db.otpChallenge.create({data: {id, accountId, channel, destinationHash: hashToken(phone), codeHash: otpHash(id, code), expiresAt: new Date(Date.now() + OTP_TTL_MS), purpose: "REGISTER_PHONE", newDestination: phone, ipHash}});
+  try { if (channel === "SMS") await sendSmsOtp(phone, code); else await sendWhatsAppOtp(phone, code); }
+  catch { await db.otpChallenge.deleteMany({where: {id}}); throw new HttpError(503, "DELIVERY_UNAVAILABLE", "The code could not be sent to this number. Check the number or try the other option."); }
   return id;
 }
 /** Emails a single-use password link (RESET for accounts with a password, SETUP for legacy OTP-only accounts). */

@@ -19,8 +19,8 @@
 | Security | Session/auth roles, protected finance endpoints, disabled-by-default feature flags, CI typecheck/build/tests | CSRF/origin enforcement, IP rate limits, secrets management, access audits, upload permissions, security assessment and legal review |
 
 ## Governing rules
-- No Midtrans / Snap / gateway / automatic checkout / provider webhooks. Manual bank transfer only, confirmed by authorized Finance.
-- One account may have multiple roles/registrations; customer booth preferences never constitute a held/owned booth.
+- Paid conferences offer Midtrans (confirmed automatically) or manual bank transfer (confirmed by authorized Finance). Booth invoices are manual transfer only. Changed 2026-12-23 at the client's request; see `CLIENT_FEEDBACK_20261223.md`.
+- One account may have multiple roles/registrations; booths are arranged with the exhibition PIC (WhatsApp/WeChat) and recorded by staff; contacting the PIC never holds a booth.
 - QR tokens are private, scans happen in CMS and admitted participants are counted distinctly from bookings and scan attempts.
 - Never accept real customer payments/PII on the static GitHub Pages preview.
 - Feature flags `ENABLE_REGISTRATION`, `ENABLE_INVOICES`, `ENABLE_QR_ADMISSION` default to `false`.

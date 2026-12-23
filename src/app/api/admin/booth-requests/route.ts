@@ -1,7 +1,11 @@
 import {NextRequest, NextResponse} from "next/server";
 import {db} from "@/lib/db";
 import {admin} from "@/lib/auth";
-import {failure} from "@/lib/errors";
+import {failure, HttpError} from "@/lib/errors";
+import {z} from "zod";
+import {Prisma} from "@prisma/client";
+import {assertAvailable, validateArea} from "@/lib/invariants";
+import {enqueueCrm} from "@/lib/crm-sync";
 
 const allowed = ["NEW", "UNDER_REVIEW", "OFFERED", "ACCEPTED", "WAITING_INVOICE",
   "INVOICED", "ALLOCATION_PENDING", "CONFIRMED", "CANCELLED", "REJECTED"] as const;
@@ -62,5 +66,47 @@ export async function GET(req: NextRequest) {
     }, {headers: {"Cache-Control": "private,no-store"}});
   } catch (error) {
     return failure(error);
+  }
+}
+
+// A booth deal agreed with the PIC (WhatsApp / WeChat) for a customer who has an account. Preferred booths may be empty only
+// with a custom size. The booking starts under review: quotation, invoice, payment check and assignment follow as before.
+const createSchema = z.object({
+  accountId: z.string().uuid(), floorplanId: z.string().uuid(), preferredUnitIds: z.array(z.string().uuid()).max(6), requestedAreaSqm: z.number(),
+  company: z.string().trim().min(2).max(180), picName: z.string().trim().min(2).max(120), products: z.string().trim().min(3).max(1000),
+  customSize: z.string().trim().max(120).optional(), notes: z.string().trim().max(1000).optional(), reason: z.string().trim().min(8).max(500)
+}).strict().refine(x => x.preferredUnitIds.length > 0 || Boolean(x.customSize), {message: "Choose at least one booth on the floorplan, or describe the booth size.", path: ["preferredUnitIds"]});
+const isOutdoor = (u: {hall: string | null; zone: string | null}) => /outdoor/i.test(u.hall || "") || /outdoor/i.test(u.zone || "");
+
+export async function POST(req: NextRequest) {
+  try {
+    const actor = await admin(["SUPER_ADMIN", "SALES", "OPERATIONS"]);
+    const x = createSchema.parse(await req.json());
+    validateArea(x.requestedAreaSqm);
+    const unitIds = [...new Set(x.preferredUnitIds)];
+    if (unitIds.length !== x.preferredUnitIds.length) throw new HttpError(400, "DUPLICATE_UNITS", "Choose each booth only once.");
+    const saved = await db.$transaction(async tx => {
+      const acc = await tx.customerAccount.findUnique({where: {id: x.accountId}, include: {profile: true}});
+      if (!acc || acc.status !== "ACTIVE" || !acc.profile) throw new HttpError(404, "ACCOUNT_NOT_FOUND", "Choose a customer with an active account.");
+      const plan = await tx.floorplan.findFirst({where: {id: x.floorplanId, status: "PUBLISHED", active: true}, include: {units: {where: {id: {in: unitIds}}}}});
+      if (!plan || plan.units.length !== unitIds.length) throw new HttpError(409, "STALE_FLOORPLAN", "The floorplan changed. Refresh and choose the booths again.");
+      plan.units.forEach(u => assertAvailable(u.status));
+      const dup = await tx.boothRequest.findFirst({where: {accountId: acc.id, floorplanId: plan.id, status: "UNDER_REVIEW", requestedAreaSqm: x.requestedAreaSqm, createdAt: {gte: new Date(Date.now() - 600000)}}, orderBy: {createdAt: "desc"}});
+      if (dup && JSON.stringify([...(dup.preferredUnitIds as string[])].sort()) === JSON.stringify([...unitIds].sort()) && (dup.notes ?? "") === (x.notes ?? "")) return {request: dup, duplicate: true};
+      await tx.enrollment.create({data: {accountId: acc.id, eventId: plan.eventId, type: "EXHIBITOR", status: "SUBMITTED", consentAt: acc.profile.consentAt,
+        profileSnapshot: {fullName: x.picName, company: x.company, organization: x.company, picWhatsapp: acc.phone, requestedAreaSqm: x.requestedAreaSqm}}});
+      const request = await tx.boothRequest.create({data: {accountId: acc.id, eventId: plan.eventId, floorplanId: plan.id, preferredUnitIds: unitIds, requestedAreaSqm: x.requestedAreaSqm, status: "UNDER_REVIEW", notes: x.notes,
+        companySnapshot: {name: x.company, contactName: x.picName, picWhatsapp: acc.phone, email: acc.email, products: x.products, customSize: x.customSize || null, planVersion: plan.versionNo, recordedBy: "ORGANIZER",
+          location: !plan.units.length ? null : plan.units.every(isOutdoor) ? "OUTDOOR" : plan.units.some(isOutdoor) ? "INDOOR_AND_OUTDOOR" : "INDOOR"}}});
+      await tx.auditLog.create({data: {adminId: actor.id, accountId: acc.id, action: "BOOTH_REQUEST_RECORDED", resourceType: "BoothRequest", resourceId: request.id,
+        afterState: {units: unitIds.length, requestedAreaSqm: x.requestedAreaSqm, planVersion: plan.versionNo, reason: x.reason}}});
+      await enqueueCrm(tx, "BOOTH_REQUEST", request.id, "created");
+      return {request, duplicate: false};
+    }, {isolationLevel: Prisma.TransactionIsolationLevel.Serializable});
+    return NextResponse.json({id: saved.request.id, status: saved.request.status, duplicate: saved.duplicate, message: "Booking recorded. No booth is reserved until a quotation is accepted and Operations assigns it."},
+      {status: saved.duplicate ? 200 : 201, headers: {"Cache-Control": "private,no-store"}});
+  } catch (e) {
+    if (typeof e === "object" && e !== null && "code" in e && (e as {code?: unknown}).code === "P2034") return failure(new HttpError(409, "CONCURRENT_UPDATE", "The floorplan changed while saving. Refresh and try again."));
+    return failure(e);
   }
 }

@@ -34,21 +34,49 @@ export function lastLink(email){
   for(let i=lines.length-1;i>=0;i--){if(lines[i].to.includes(email)){const m=qp(lines[i].body).match(/reset-password\?token=([A-Za-z0-9_%-]+)/);if(m)return decodeURIComponent(m[1]);}}
   throw new Error("no reset link for "+email);
 }
-/** CR-AUTH-01 registration: details → email OTP → create password (signs in). */
-export async function customerSignup(email,name,password=TEST_PASSWORD,{participant=true}={}){
+/** Registration step 1 body: every participant detail is required when the account is created. */
+export const signupBody=(email,name,extra={})=>({salutation:"BAPAK",fullName:name,jobTitle:"Engineer",organization:"Test Co",email,whatsapp:testPhone(email),acceptTerms:true,acceptPrivacy:true,...extra});
+/** Registration: details → email OTP → WhatsApp OTP → create password (signs in). */
+export async function customerSignup(email,name,password=TEST_PASSWORD){
   const c=new Client(email);
-  const r=await c.post("/api/auth/register/start",{fullName:name,email,acceptTerms:true,acceptPrivacy:true});
+  const r=await c.post("/api/auth/register/start",signupBody(email,name));
   if(r.status!==200)throw new Error("register "+r.status+" "+JSON.stringify(r.body));
   await new Promise(s=>setTimeout(s,300));
   const v=await c.post("/api/auth/register/verify",{challengeId:r.body.challengeId,code:lastOtp(email)});
   if(v.status!==200)throw new Error("verify "+v.status+" "+JSON.stringify(v.body));
-  const p=await c.post("/api/auth/password/set",{token:v.body.setupToken,password,confirmPassword:password});
+  const setupToken=await verifyPhone(c,v.body.phoneToken,v.body.whatsapp);
+  const p=await c.post("/api/auth/password/set",{token:setupToken,password,confirmPassword:password});
   if(p.status!==200)throw new Error("password "+p.status+" "+JSON.stringify(p.body));
-  if(participant)await completeParticipant(c,email,name);
   return c;
 }
-/** Participant details required for visitor/conference registration and booth requests: salutation, job, company and a
- * WhatsApp number verified by OTP (SMS_PROVIDER=mailpit in the harness → code arrives in the SMTP sink). */
+/** Registration step 3 by SMS or WhatsApp (both go to the SMTP sink in the harness). */
+export async function verifyPhone(c,token,whatsapp,channel="SMS"){
+  const s=await c.post("/api/auth/register/phone",{token,whatsapp,channel});
+  if(s.status!==200)throw new Error("phone "+s.status+" "+JSON.stringify(s.body));
+  await new Promise(r=>setTimeout(r,200));
+  const inbox=s.body.whatsapp.slice(1)+(channel==="SMS"?"@sms.uat.invalid":"@whatsapp.uat.invalid");
+  const v=await c.post("/api/auth/register/phone/verify",{token,challengeId:s.body.challengeId,code:lastOtp(inbox)});
+  if(v.status!==200)throw new Error("phone verify "+v.status+" "+JSON.stringify(v.body));
+  return v.body.setupToken;
+}
+/** An account from before full details were asked at sign-up (name and email only), signed in through the real password-setup link. */
+export async function legacyCustomer(db,email,name,password=TEST_PASSWORD){
+  await db.customerAccount.create({data:{email,status:"ACTIVE",verifiedEmailAt:new Date(),profile:{create:{fullName:name,consentAt:new Date(),consentVersion:"v1.3"}}}});
+  const c=new Client(email);
+  const f=await c.post("/api/auth/password/forgot",{email});
+  if(f.status!==200)throw new Error("setup link "+f.status+" "+JSON.stringify(f.body));
+  await new Promise(s=>setTimeout(s,300));
+  const p=await c.post("/api/auth/password/set",{token:lastLink(email),password,confirmPassword:password});
+  if(p.status!==200)throw new Error("password "+p.status+" "+JSON.stringify(p.body));
+  return customerLogin(email,password);
+}
+/** A booth deal agreed with the PIC, recorded by staff for a customer's account (starts UNDER_REVIEW). */
+export async function recordBooth(staff,customer,body){
+  const me=(await customer.get("/api/customer/me")).body;
+  return staff.post("/api/admin/booth-requests",{accountId:me.id,company:"Test Co",picName:"Test PIC",products:"Mining equipment",reason:"Agreed with the PIC by WhatsApp",...body});
+}
+/** Completes the details of a legacy account: salutation, job, company and a WhatsApp number verified by OTP
+ * (SMS_PROVIDER=mailpit in the harness → code arrives in the SMTP sink). */
 export const testPhone=email=>"+62812"+String([...email].reduce((h,ch)=>(h*31+ch.charCodeAt(0))>>>0,7)%10000000).padStart(7,"0");
 export async function completeParticipant(c,email,name){
   const r=await c.req("PATCH","/api/customer/me",{salutation:"BAPAK",fullName:name,jobTitle:"Engineer",organization:"Test Co"});

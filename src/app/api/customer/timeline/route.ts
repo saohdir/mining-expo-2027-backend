@@ -13,6 +13,7 @@ const LABEL: Record<string, string> = {
   INVOICE_ISSUED: "Invoice issued", INVOICE_EMAIL_QUEUED: "Invoice sent by email", INVOICE_WHATSAPP_LINK_CREATED: "Invoice shared via WhatsApp",
   BANK_TRANSFER_VERIFIED: "Payment verified by Finance", BANK_TRANSFER_APPROVED: "Payment verified by Finance", PAYMENT_REVERSAL: "Payment record corrected",
   PAYMENT_REFUND: "Refund recorded", INVOICE_CANCELLED: "Invoice cancelled", PAYMENT_PROOF_SUBMITTED: "Transfer proof submitted", PAYMENT_PROOF_REJECTED: "Transfer proof not matched",
+  ONLINE_PAYMENT_RECEIVED: "Online payment received", ONLINE_PAYMENT_STARTED: "Online payment started", BOOTH_REQUEST_RECORDED: "Booth booking recorded by organizer",
   PASS_REVOKED: "Event pass revoked", PASS_REISSUED: "New event pass issued"
 };
 export async function GET() {

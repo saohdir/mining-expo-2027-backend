@@ -43,7 +43,7 @@ test("navbar, sign-in popup, home cards, removed sections, Event Highlight galle
     for (const gone of ["Exhibition Scope", "Networking Reception", "Photo & Motion Highlights"]) assert.ok(!nav.includes(gone), gone + " removed from navbar");
     for (const want of ["Event Highlight", "Conferences"]) assert.ok(nav.includes(want), want + " in navbar");
     assert.ok(!/Programme\s*⌄/.test(nav), "Programme renamed to Conferences");
-    assert.equal(await page.locator('[data-cms-f="site-header.9"]').getAttribute("href"), "/floorplan", "Booth Reservation → floorplan");
+    assert.equal(await page.locator('[data-cms-f="site-header.9"]').getAttribute("href"), "/floorplan", "Floorplan & Booths → floorplan");
     assert.equal((await page.locator('[data-cms-f="indonesia-mining-downstream.3"]').textContent()).trim(), "Join as Exhibitor ↗");
     // Home conferences: programme cards with pagination (?conf=), cards open detail pages.
     const conf = page.locator("#conference");

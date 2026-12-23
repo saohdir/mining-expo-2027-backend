@@ -15,7 +15,7 @@ export function ActionNeeded({me, invoices, go}: {me: Me; invoices: CustomerInvo
     if (i.proofs?.some(p => p.status === "REJECTED")) items.push({text: `A transfer proof for ${i.number} could not be matched.`, tab: "payments", urgent: true});
   }
   if ((me.enrollments || []).some(e => e.type === "CONFERENCE" && ["SUBMITTED", "PENDING_REVIEW"].includes(e.status)) && !invoices.length)
-    items.push({text: "Your conference booking needs an invoice — request manual bank transfer from the Conferences tab.", tab: "conference"});
+    items.push({text: "Your conference booking is waiting for payment. Choose how to pay in the Conferences tab.", tab: "conference"});
   if (!me.profile?.organization) items.push({text: "Add your company to your profile.", tab: "profile"});
   if (!items.length) return <p className="micro" role="status">No action needed right now.</p>;
   return <div className="action-needed" role="region" aria-label="Action needed">

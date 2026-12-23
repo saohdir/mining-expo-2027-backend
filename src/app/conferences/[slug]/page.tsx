@@ -25,7 +25,7 @@ export default async function ConferenceDetail({params}: {params: Promise<{slug:
     <section className="record"><dl className="cms-stats">
       <div><dt>Date &amp; time</dt><dd style={{fontSize: "1rem"}}>{c.startsAt ? wib(c.startsAt) : "To be announced"}</dd></div>
       <div><dt>Venue</dt><dd style={{fontSize: "1rem"}}>{event.venue}</dd></div>
-      <div><dt>Fee</dt><dd style={{fontSize: "1rem"}}>{c.admissionMode === "FREE" ? "Free" : c.admissionMode === "TBA" ? "To be announced" : idr(c.feeMinor!) + " (manual invoice)"}</dd></div>
+      <div><dt>Fee</dt><dd style={{fontSize: "1rem"}}>{c.admissionMode === "FREE" ? "Free" : c.admissionMode === "TBA" ? "To be announced" : idr(c.feeMinor!)}</dd></div>
       <div><dt>Seats</dt><dd style={{fontSize: "1rem"}}>{c.registrationState === "AVAILABLE" ? (c.remainingSeats ?? "") + " available" : c.registrationState === "FULL" ? "Fully booked — waitlist available" : "Registration opens after approval"}</dd></div>
     </dl></section>
     <section>{desc?.summary && <p><strong>{desc.summary}</strong></p>}
@@ -33,7 +33,7 @@ export default async function ConferenceDetail({params}: {params: Promise<{slug:
     <section className="cms-row-actions">
       {c.registrationState !== "NOT_READY" ? <a className="button-link" href={"/account?tab=conference&conference=" + c.id}>{c.registrationState === "FULL" ? "Join the waitlist" : "Register in your account"}</a>
         : <p className="micro">Registration is not open yet.</p>}
-      <span className="micro">{c.admissionMode === "MANUAL_INVOICE" ? "Paid seats are confirmed after the organizer's Finance team verifies your bank transfer. No online card payment." : ""}</span>
+      <span className="micro">{c.admissionMode === "MANUAL_INVOICE" ? "Choose online payment or manual bank transfer after registering. Your seat is confirmed once the payment is verified." : ""}</span>
     </section>
   </main>;
 }

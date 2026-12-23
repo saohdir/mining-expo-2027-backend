@@ -1,11 +1,13 @@
 "use client";
 import {useState} from "react";
+import {payOnline} from "./ConferencePayment";
 
 export type CustomerInvoice = {
   id: string; number: string; status: string; totalMinor: string; outstandingMinor: string; paidMinor: string; refundedMinor: string;
   minimumDpMinor: string; dueAt?: string | null; state: string; overdue: boolean;
   bankDetails?: {name: string; owner: string; number: string} | null;
-  ledger: {kind: string; amountMinor: string; at: string | null}[];
+  enrollmentId: string | null; onlinePayment: string | null; onlinePayable: boolean;
+  ledger: {kind: string; method?: string; amountMinor: string; at: string | null}[];
   proofs: {id: string; status: string; amountMinor: string; transferredAt: string | null; submittedAt: string; note: string | null}[];
 };
 const money = (v: string) => "Rp " + Number(v).toLocaleString("id-ID", {maximumFractionDigits: 0});
@@ -16,7 +18,7 @@ const label: Record<string, string> = {
 const wib = (d?: string | null) => d ? new Date(d).toLocaleString("en-GB", {timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short"}) + " WIB" : "—";
 
 /** Customer invoice card: bank instructions after issue, server-derived state, ledger and
- * optional transfer proof (FR-127/128/130). A proof never changes the paid status. */
+ * optional transfer proof (FR-127/128/130); conference invoices can also be paid online. A proof never changes the paid status. */
 export function InvoicePanel({invoice, onChanged}: {invoice: CustomerInvoice; onChanged: () => void}) {
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState("");
   const payable = ["AWAITING_PAYMENT", "DP_RECEIVED"].includes(invoice.state);
@@ -44,9 +46,11 @@ export function InvoicePanel({invoice, onChanged}: {invoice: CustomerInvoice; on
       {invoice.overdue && <p className="micro warning" role="status">Payment is overdue. Contact the organizer if you have already transferred.</p>}
       {invoice.bankDetails && payable && <p className="micro"><strong>Approved transfer destination</strong>: {invoice.bankDetails.name} · {invoice.bankDetails.owner} · {invoice.bankDetails.number}. Use invoice number {invoice.number} as the transfer reference.</p>}
       {invoice.ledger.length > 0 && <ul className="micro" aria-label="Payment ledger">{invoice.ledger.map((l, i) =>
-        <li key={i}>{l.kind === "RECEIPT" ? "Verified receipt" : l.kind === "REVERSAL" ? "Correction (reversal)" : "Refund paid"} {money(l.amountMinor)} · {wib(l.at)}</li>)}</ul>}
+        <li key={i}>{l.kind === "RECEIPT" ? l.method === "ONLINE" ? "Online payment" : "Verified receipt" : l.kind === "REVERSAL" ? "Correction (reversal)" : "Refund paid"} {money(l.amountMinor)} · {wib(l.at)}</li>)}</ul>}
       {invoice.proofs.length > 0 && <ul className="micro" aria-label="Submitted transfer proofs">{invoice.proofs.map(p =>
         <li key={p.id}>Proof {money(p.amountMinor)} sent {wib(p.submittedAt)} — {p.status === "PENDING_VERIFICATION" ? "waiting for Finance verification (not yet paid)" : p.status === "VERIFIED" ? "verified by Finance" : "not matched: " + (p.note || "contact Finance")}</li>)}</ul>}
+      {invoice.onlinePayment === "REVIEW" && <p className="micro" role="status">Your online payment was received and is being checked by the organizer.</p>}
+      {invoice.onlinePayable && <p><button type="button" disabled={busy} onClick={() => { setBusy(true); setMsg(""); payOnline({invoiceId: invoice.id}).catch(e => { setMsg((e as Error).message); setBusy(false); }); }}>Pay online</button></p>}
       <a href={"/api/customer/invoices/" + invoice.id + "/pdf"} target="_blank" rel="noreferrer">Download invoice PDF</a>
       {invoice.paidMinor !== "0" && <> · <a href={"/api/customer/invoices/" + invoice.id + "/receipt"} target="_blank" rel="noreferrer">Download payment receipt</a></>}
       {payable && <> {" · "}<button type="button" className="link" aria-expanded={open} onClick={() => setOpen(v => !v)}>I have transferred — send proof (optional)</button></>}

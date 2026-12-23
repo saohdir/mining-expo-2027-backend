@@ -5,10 +5,11 @@ import {failure, HttpError} from "@/lib/errors";
 import {requireEnabled} from "@/lib/policy";
 import {constantEqual, otpHash} from "@/lib/security";
 import {clientIpHash} from "@/lib/request-meta";
+import {phoneOtpChannels} from "@/lib/customer-auth-flows";
 import {assertSameOrigin, issueAuthToken} from "@/lib/customer-auth";
 
-/** CR-AUTH-01 Step 2: verify the registration OTP (single use, 5 attempts, ≤5 min). Success marks the email
- * verified and returns a short-lived single-use token that ONLY allows creating the password (Step 3).
+/** Step 2 of 4: verify the email code (single use, 5 attempts, ≤5 min). Success marks the email verified and returns a
+ * short-lived token that ONLY allows verifying the WhatsApp number (Step 3); the password follows in Step 4.
  * It never creates a session — OTP cannot be used to sign in. */
 export async function POST(req: NextRequest) {
   try {
@@ -26,8 +27,8 @@ export async function POST(req: NextRequest) {
       if (used.count !== 1) throw invalid;
       await tx.customerAccount.update({where: {id: ch.accountId}, data: {verifiedEmailAt: new Date()}});
       await tx.auditLog.create({data: {accountId: ch.accountId, action: "REGISTRATION_EMAIL_VERIFIED", resourceType: "CustomerAccount", resourceId: ch.accountId}});
-      return issueAuthToken(tx, ch.accountId, "REGISTER", clientIpHash(req));
+      return issueAuthToken(tx, ch.accountId, "PHONE", clientIpHash(req));
     });
-    return NextResponse.json({verified: true, setupToken: token, next: "create-password"}, {headers: {"Cache-Control": "no-store"}});
+    return NextResponse.json({verified: true, phoneToken: token, whatsapp: ch.newDestination, channels: await phoneOtpChannels(), next: "verify-whatsapp"}, {headers: {"Cache-Control": "no-store"}});
   } catch (e) { return failure(e); }
 }

@@ -71,7 +71,8 @@ const navGroups:Group[]=[
     {label:"Groups & representatives",href:"/admin/groups",icon:"users",roles:[...STAFF,"VIEWER"]}
   ]},
   {title:"Exhibition",items:[
-    {label:"Booth requests",href:"/admin/booths",icon:"booths",roles:STAFF},
+    {label:"Booth bookings",href:"/admin/booths",icon:"booths",roles:STAFF},
+    {label:"Booth PIC contact",href:"/admin/booth-contact",icon:"users",roles:["SUPER_ADMIN","SALES","OPERATIONS"]},
     {label:"Floorplans",href:"/admin/floorplans",icon:"floorplan",roles:STAFF}
   ]},
   {title:"Finance",items:[

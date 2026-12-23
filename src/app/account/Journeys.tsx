@@ -18,17 +18,17 @@ function journeys(me: Me, hasExpoPass: boolean, invoices: {state: string}[]): Jo
   const tone = (steps: Step[]) => steps.every(s => s.done) ? "done" as const : steps.some(s => s.done) ? "progress" as const : "todo" as const;
   const v: Step[] = [{label: "Your details", done: details}, {label: "Register", done: !!visitor}, {label: "QR pass", done: hasExpoPass}];
   const c: Step[] = [{label: "Your details", done: details}, {label: "Choose programme", done: conf.length > 0}, {label: "Invoice & payment", done: confOk || invoices.some(i => i.state === "PAID_IN_FULL")}, {label: "Seat confirmed", done: confOk}];
-  const e: Step[] = [{label: "Company & PIC", done: !!booth}, {label: "Booth request", done: !!booth}, {label: "Quotation", done: paying}, {label: "Payment", done: boothDone}, {label: "Booth confirmed", done: boothDone}];
+  const e: Step[] = [{label: "Contact the PIC", done: !!booth}, {label: "Booking recorded", done: !!booth}, {label: "Quotation", done: paying}, {label: "Payment", done: boothDone}, {label: "Booth confirmed", done: boothDone}];
   return [
     {key: "visit", tab: "visit", title: "Visit exhibition", blurb: "Free entry with a personal QR pass.", steps: v, tone: tone(v),
       status: hasExpoPass ? "Pass ready" : visitor ? "Registered" : details ? "Ready to register" : "Not started",
       cta: hasExpoPass ? "Show my QR pass" : !details ? "Complete my details" : "Register as visitor"},
-    {key: "conference", tab: "conference", title: "Join conference", blurb: "Book a seat; paid seats are invoiced (bank transfer).", steps: c, tone: tone(c),
+    {key: "conference", tab: "conference", title: "Join conference", blurb: "Book a seat; pay online or by bank transfer.", steps: c, tone: tone(c),
       status: confOk ? "Seat confirmed" : conf.length ? "Waiting for payment / review" : "Not booked",
-      cta: confOk ? "View my conference" : conf.length ? "View invoice status" : "Explore programmes"},
-    {key: "booth", tab: "booth", title: "Reserve booth", blurb: "Request booths on the floorplan; the organizer sends a quotation.", steps: e, tone: tone(e),
-      status: boothDone ? "Booth confirmed" : b === "OFFERED" ? "Quotation waiting for you" : quoted ? "Payment in progress" : booth ? "Request under review" : "No request yet",
-      cta: b === "OFFERED" ? "Review quotation" : booth ? "View my booth" : "Request a booth"}];
+      cta: confOk ? "View my conference" : conf.length ? "View payment options" : "Explore programmes"},
+    {key: "booth", tab: "booth", title: "Rent a booth", blurb: "Contact our exhibition PIC by WhatsApp or WeChat.", steps: e, tone: tone(e),
+      status: boothDone ? "Booth confirmed" : b === "OFFERED" ? "Quotation waiting for you" : quoted ? "Payment in progress" : booth ? "Quotation in preparation" : "No booking yet",
+      cta: b === "OFFERED" ? "Review quotation" : booth ? "View my booth" : "Contact the PIC"}];
 }
 
 /** Overview: one card per journey with a step tracker and the single next action. */

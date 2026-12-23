@@ -3,7 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {PrismaClient} from "@prisma/client";
-import {adminLogin, customerSignup} from "./lib.mjs";
+import {adminLogin, customerSignup, recordBooth} from "./lib.mjs";
 
 const db = new PrismaClient();
 const run = Date.now().toString(36);
@@ -44,16 +44,16 @@ test("several live floors; inactive floors are hidden from customers", async () 
   assert.ok(!pub2.floors.some(f => f.id === S.b), "inactive floor hidden"); assert.notEqual(pub2.id, S.b);
   const cust = S.cust = await customerSignup(`floor-${run}@test.local`, "Floor Tester");
   const fb1 = await db.boothUnit.findFirstOrThrow({where: {floorplanId: S.b, code: "FB1"}});
-  const base = {floorplanId: S.b, requestedAreaSqm: 10, company: "PT Lantai " + run, picName: "Floor Tester", products: "Drills", location: "INDOOR", consent: true};
-  ok(await cust.post("/api/customer/booth-requests", {...base, preferredUnitIds: [fb1.id]}), 409, "no requests on an inactive floor");
+  const base = {floorplanId: S.b, requestedAreaSqm: 10, company: "PT Lantai " + run, picName: "Floor Tester", products: "Drills"};
+  ok(await recordBooth(OPS, cust, {...base, preferredUnitIds: [fb1.id]}), 409, "no bookings on an inactive floor");
   ok(await OPS.post(`/api/admin/floorplans/${S.b}/activation`, {active: true, reason: R}), 200, "activate");
-  ok(await cust.post("/api/customer/booth-requests", {...base, preferredUnitIds: [fb1.id]}), 201, "request on active floor");
+  ok(await recordBooth(OPS, cust, {...base, preferredUnitIds: [fb1.id]}), 201, "booking on active floor");
   assert.ok(await db.auditLog.findFirst({where: {resourceId: S.b, action: "FLOORPLAN_DEACTIVATED"}}));
 });
 
 test("who booked each booth: portal requests and manual 'booked by' entries", async () => {
   ok(await (await adminLogin("VIEWER")).get(`/api/admin/floorplans/${S.b}/occupancy`), 403, "viewer");
-  const SALES = await adminLogin("SALES");
+  const SALES = await adminLogin("SALES"), OPS = S.OPS;
   const occ = await SALES.get(`/api/admin/floorplans/${S.b}/occupancy`); ok(occ, 200, "occupancy");
   const fb1 = occ.body.units.find(u => u.code === "FB1"), fb2 = occ.body.units.find(u => u.code === "FB2");
   assert.deepEqual(fb1.interested.map(i => i.company), ["PT Lantai " + run], "requesting company shown");
@@ -62,7 +62,7 @@ test("who booked each booth: portal requests and manual 'booked by' entries", as
   const fb2b = occ2.units.find(u => u.code === "FB2");
   assert.deepEqual([fb2b.status, fb2b.occupant.source, fb2b.occupant.company], ["OCCUPIED", "MANUAL", "PT Offline " + run]);
   assert.equal(occ2.summary.booked, 1);
-  ok(await S.cust.post("/api/customer/booth-requests", {floorplanId: S.b, requestedAreaSqm: 10, company: "PT X", picName: "Floor Tester", products: "Drills", location: "INDOOR", consent: true, preferredUnitIds: [fb2.unitId]}), 409, "booked booth not requestable");
+  ok(await recordBooth(OPS, S.cust, {floorplanId: S.b, requestedAreaSqm: 10, company: "PT X", preferredUnitIds: [fb2.unitId]}), 409, "booked booth cannot be booked again");
   ok(await SALES.put(`/api/admin/floorplans/${S.b}/units/${fb2.unitId}/occupant`, {company: null, reason: R}), 200, "clear");
   assert.equal((await db.boothUnit.findUniqueOrThrow({where: {id: fb2.unitId}})).status, "AVAILABLE");
   // Portal holds/assignments carry their own company and cannot be overwritten manually.

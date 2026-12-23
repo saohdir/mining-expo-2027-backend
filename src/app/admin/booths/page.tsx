@@ -1,6 +1,7 @@
 "use client";
 import {useEffect, useMemo, useState} from "react";
 import CmsStatus from "../components/CmsStatus";
+import {RecordBooking} from "./RecordBooking";
 import {useConfirm} from "../components/Confirm";
 
 type OfferedUnit = {id:string;code:string;hall:string|null;zone:string|null;areaSqm:string};
@@ -41,6 +42,7 @@ const companyOf=(b:Booth)=>b.companySnapshot?.name?.trim()||b.account.profile?.o
 export default function BoothManagement(){
   const [actor,setActor]=useState<Actor|null>(null);
   const ask=useConfirm();
+  const [recording,setRecording]=useState(false);
   const [force,setForce]=useState("");
   const [records,setRecords]=useState<Booth[]>([]);
   const [id,setId]=useState("");
@@ -128,20 +130,22 @@ export default function BoothManagement(){
   };
 
   return <main className="portal-shell cms-booths">
-    <header className="imdx-cms-heading"><div><h1>Booth requests</h1>
-      <p>Review preferences, create organizer quotations, capture acceptance and assign available units only after verified manual payments.</p></div></header>
+    <header className="imdx-cms-heading"><div><h1>Booth bookings</h1>
+      <p>Record booths sold through the PIC, send quotations and assign units after the bank transfer is verified.</p></div>
+      {canOffer&&!recording&&<button type="button" onClick={()=>{setRecording(true);setMessage("")}}>Record booth booking</button>}</header>
     {message&&<p className="notice" role="status">{message}</p>}
-    {loading?<section className="cms-panel">Loading booth requests…</section>:!actor?
+    {recording&&canOffer&&<RecordBooking onCancel={()=>setRecording(false)} onSaved={saved=>{setRecording(false);void load(saved).then(()=>setMessage("Booking recorded. Prepare the quotation below."))}}/>}
+    {loading?<section className="cms-panel">Loading booth bookings…</section>:!actor?
       <section className="cms-panel"><p>Sign in to your authorized CMS account first.</p><a className="button-link" href="/admin">CMS sign in</a></section>:
       <div className="booth-admin-layout">
        <section className="cms-panel">
-        <h2>Requests</h2>
+        <h2>Bookings</h2>
         <form className="booth-list-filters" role="search" onSubmit={e=>{e.preventDefault();void relist({...query,page:1,q:search.trim()})}}>
           <label>Search customer, company or request ID<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find request"/></label>
           <label>Status<select value={query.status} onChange={e=>void relist({...query,page:1,status:e.target.value})}><option value="">All statuses</option>{BOOTH_STATUSES.map(s=><option key={s} value={s}>{s.toLowerCase().replaceAll("_"," ")}</option>)}</select></label>
           <label>Sort<select value={query.sort} onChange={e=>void relist({...query,page:1,sort:e.target.value})}><option value="created:desc">Newest first</option><option value="created:asc">Oldest first</option></select></label>
         </form>
-        <p className="micro" aria-live="polite">{listBusy?"Loading…":`${total} request${total===1?"":"s"}${query.q||query.status?" match these filters":""}`}</p>
+        <p className="micro" aria-live="polite">{listBusy?"Loading…":`${total} booking${total===1?"":"s"}${query.q||query.status?" match these filters":""}`}</p>
         <div className="booth-admin-records" aria-busy={listBusy}>
         {filtered.map(record=><button type="button" key={record.id} aria-pressed={id===record.id}
           className={"booth-admin-record"+(id===record.id?" selected":"")} onClick={()=>updateSelection(record)}>
@@ -155,7 +159,7 @@ export default function BoothManagement(){
           <span>Page {query.page} of {Math.ceil(total/25)}</span><button type="button" className="ghost cms-small" disabled={query.page>=Math.ceil(total/25)||listBusy} onClick={()=>void relist({...query,page:query.page+1})}>Next ›</button></nav>}
        </section>
        <section className="cms-panel">
-        {!selected?<p>No booth requests recorded yet.</p>:<>
+        {!selected?<p>No booth bookings recorded yet.</p>:<>
           <p className="eyebrow">CUSTOMER / QUOTATION REVIEW</p>
           <h2>{selected.account.profile?.fullName||selected.account.email||"Customer"}</h2>
           <p className="micro">{companyOf(selected)||"Company not provided"} · Request {selected.id.slice(0,8)}</p>
@@ -166,10 +170,10 @@ export default function BoothManagement(){
             <CmsStatus domain="Assignment" value={selected.assignments.length?"ASSIGNED":"NOT_ASSIGNED"}/>
           </div>
           <div className="imdx-cms-booth-compare" aria-label="Requested versus offered versus assigned booth">
-            <article><span className="eyebrow">01 / REQUESTED</span><h3>{selected.requestedAreaSqm} m²</h3>
+            <article><span className="eyebrow">01 / BOOKED</span><h3>{selected.requestedAreaSqm} m²</h3>
               <p>{selected.preferredUnitIds.map(unitId=>
                 selected.floorplan.units.find(u=>u.id===unitId)?.code||unitId.slice(0,8)).join(", ")||"Unit preference not specified"}</p>
-              <small>Floorplan v{selected.floorplan.versionNo} · Customer preference only</small>
+              <small>Floorplan v{selected.floorplan.versionNo} · Agreed with the PIC</small>
             </article>
             <article><span className="eyebrow">02 / OFFERED</span><h3>{latest?latest.offeredAreaSqm+" m²":"TBA"}</h3>
               <p>{latest?latest.offeredUnits.map(u=>u.code).join(", "):"Awaiting organizer quotation"}</p>
@@ -180,7 +184,7 @@ export default function BoothManagement(){
               <small>Assignment requires Finance verification and an explicit Operations action</small>
             </article>
           </div>
-          <p className="micro">Requested m² is a non-binding preference, not the invoice basis. The approved offered quotation determines invoice value.</p>
+          <p className="micro">The booked area is not the invoice basis. The approved offered quotation determines invoice value.</p>
           {selected.floorplan.status!=="PUBLISHED"&&<div className="warning" role="status">Floorplan was updated — these preferences may be stale. Review the map before making changes.</div>}
           {invoiceStatus==="PAID"&&!selected.assignments.length&&<div className="warning" role="status">Payment is confirmed but no unit is assigned. Operations must assign units separately.</div>}
           {latest&&<div className="imdx-cms-booth-quote-note">
@@ -242,7 +246,7 @@ export default function BoothManagement(){
                 impact:["The customer is notified of the new status.",...(["REJECTED","CANCELLED"].includes(force)?["The customer can no longer accept quotations for this request."]:[]),"Quotations, invoices and booth assignments are not changed automatically; check them afterwards.","Saved in the audit log (as an override when outside the normal order)."],
                 reason:{min:8,initial:reason.trim()}});
                 if(ok)void run(()=>api("/api/admin/booth-requests/"+selected.id+"/status","POST",{status:force,reason:ok.reason,override:true}),"Status set to "+force.toLowerCase().replaceAll("_"," ")+".").then(()=>setForce(""))}}>Set status</button></div></div>}
-          <p className="micro">All quotations are manually priced. Bank transfers remain offline and verified exclusively by Finance.</p>
+          <p className="micro">All quotations are manually priced. Booth invoices are paid by bank transfer and verified by Finance.</p>
         </>}
        </section>
       </div>}

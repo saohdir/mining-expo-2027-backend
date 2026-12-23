@@ -17,7 +17,7 @@
 .imdx-auth-lede{margin:8px 0 0;font-size:15px;line-height:1.55;color:var(--au-ink2);max-width:46ch}
 .imdx-auth-lede strong{color:var(--au-ink);font-weight:600;overflow-wrap:anywhere}
 
-/* Step indicator (registration: details → code → password) */
+/* Step indicator (registration: details → email code → WhatsApp code → password) */
 .imdx-auth-steps{display:flex;gap:6px;list-style:none;margin:0 0 8px;padding:0}
 .imdx-auth-steps li{width:28px;height:4px;border-radius:999px;background:var(--au-line-soft)}
 .imdx-auth-steps li.done{background:var(--au-brand)}.imdx-auth-steps li.now{background:var(--au-brand);opacity:.55}
@@ -30,6 +30,13 @@
 .imdx-auth-lead{position:absolute;left:13px;top:50%;transform:translateY(-50%);display:flex;color:#98A2B3;pointer-events:none}
 .account-app .imdx-auth.imdx-auth .imdx-auth-input input{width:100%;height:46px;margin:0;padding:0 14px 0 42px;border:1px solid var(--au-line);border-radius:10px;background:#fff;color:var(--au-ink);
   font:400 15px/1.2 'Space Grotesk',system-ui,sans-serif;box-shadow:0 1px 2px rgba(16,24,40,.04);transition:border-color .15s,box-shadow .15s}
+.account-app .imdx-auth.imdx-auth .imdx-auth-input select{width:100%;height:46px;margin:0;padding:0 34px 0 42px;border:1px solid var(--au-line);border-radius:10px;color:var(--au-ink);
+  font:400 15px/1.2 'Space Grotesk',system-ui,sans-serif;box-shadow:0 1px 2px rgba(16,24,40,.04);cursor:pointer;appearance:none;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23667085' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center}
+.account-app .imdx-auth.imdx-auth .imdx-auth-input select:focus{outline:none;border-color:var(--au-brand);box-shadow:0 0 0 4px var(--au-ring)}
+.account-app .imdx-auth.imdx-auth .imdx-auth-input select[aria-invalid="true"]{border-color:var(--au-bad)}
+.imdx-auth-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;align-items:start}
+.imdx-auth-channels{display:flex;gap:20px}
 .account-app .imdx-auth.imdx-auth .imdx-auth-input.has-trailing input{padding-right:46px}
 .account-app .imdx-auth.imdx-auth .imdx-auth-input input::placeholder{color:#98A2B3}
 .account-app .imdx-auth.imdx-auth .imdx-auth-input input:hover{border-color:#B9C0CC}
@@ -102,7 +109,7 @@
   .imdx-auth-brand{margin-bottom:18px}
   .imdx-auth-brand img{height:60px}
   .imdx-auth h1,.imdx-auth-head h1{font-size:27px}
-  .imdx-auth-secondary{grid-template-columns:1fr}
+  .imdx-auth-secondary,.imdx-auth-pair{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:reduce){.imdx-auth-spinner{animation-duration:2s}.imdx-auth .imdx-auth-input input,.account-app .imdx-auth.imdx-auth .imdx-auth-primary,.imdx-auth-arrow{transition:none}}
 

@@ -3,7 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {PrismaClient} from "@prisma/client";
-import {adminLogin, customerSignup, Client, BASE} from "./lib.mjs";
+import {adminLogin, customerSignup, signupBody, Client, BASE} from "./lib.mjs";
 
 const db = new PrismaClient();
 const run = Date.now().toString(36);
@@ -21,7 +21,7 @@ test("setup", async () => {
 test("FR-115 Super Admin can switch email OTP off (immediate 503) and back on", async () => {
   ok(await R.FINANCE.req("PATCH", "/api/admin/settings", {channel: "email", enabled: false, reason: "finance attempt"}), 403, "finance");
   ok(await R.SUPER_ADMIN.req("PATCH", "/api/admin/settings", {channel: "email", enabled: false, reason: "Provider outage drill"}), 200, "off");
-  const reg = e => new Client("x").post("/api/auth/register/start", {fullName: "Switch Test", email: e, acceptTerms: true, acceptPrivacy: true});
+  const reg = e => new Client("x").post("/api/auth/register/start", signupBody(e, "Switch Test"));
   ok(await reg(`sw1-${run}@test.local`), 503, "registration email OTP disabled");
   ok(await new Client("y").post("/api/auth/login", {email: `gov-${run}@test.local`, password: "Tambang2027x"}), 200, "password login unaffected by OTP switch");
   assert.equal((await new Client("x").get("/api/public/capabilities")).body.emailOtp, false);

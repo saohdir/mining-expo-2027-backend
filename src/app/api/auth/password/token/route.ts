@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   try {
     const token = req.nextUrl.searchParams.get("token") || "";
     const row = token.length >= 20 ? await db.authToken.findUnique({where: {tokenHash: hashToken(token)}}) : null;
-    const valid = !!row && !row.usedAt && row.expiresAt > new Date() && row.purpose !== "REGISTER";
+    const valid = !!row && !row.usedAt && row.expiresAt > new Date() && ["RESET", "SETUP"].includes(row.purpose);
     return NextResponse.json({valid, purpose: valid ? row!.purpose : null, expiresAt: valid ? row!.expiresAt : null}, {headers: {"Cache-Control": "no-store"}});
   } catch (e) { return failure(e); }
 }

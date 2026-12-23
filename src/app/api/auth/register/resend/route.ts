@@ -21,6 +21,6 @@ export async function POST(req: NextRequest) {
     const ipHash = clientIpHash(req);
     await assertOtpBudget(ch.account.email, ipHash);
     await db.otpChallenge.updateMany({where: {accountId: ch.accountId, purpose: "REGISTER", consumedAt: null}, data: {expiresAt: new Date()}});
-    return ok(await sendRegistrationOtp(ch.accountId, ch.account.email, ipHash));
+    return ok(await sendRegistrationOtp(ch.accountId, ch.account.email, ipHash, ch.newDestination));
   } catch (e) { return failure(e); }
 }
