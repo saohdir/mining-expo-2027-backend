@@ -9,6 +9,10 @@
 /* Repeated class: outranks the default button colours of the portal and the CMS. */
 .booth-pic .booth-pic-actions button.booth-pic-wechat.booth-pic-wechat.booth-pic-wechat{background:#fff;border:1px solid #D0D5DD;color:#141C28}
 .booth-pic .booth-pic-actions button.booth-pic-wechat.booth-pic-wechat.booth-pic-wechat:hover{background:#F9FAFB;color:#141C28}
+.booth-pic-actions a.booth-pic-login{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:8px 20px;border:1px solid #C2410C;border-radius:10px;background:#C2410C;color:#fff;font:600 15px/1.25 'Space Grotesk',system-ui,sans-serif;text-decoration:none}
+.booth-pic-actions a.booth-pic-login:hover{background:#9A3412;border-color:#9A3412;color:#fff}
+.booth-pic-actions a.booth-pic-login.is-secondary{background:#fff;border-color:#D0D5DD;color:#141C28}
+.booth-pic-actions a.booth-pic-login.is-secondary:hover{background:#F9FAFB;color:#141C28}
 .booth-pic-actions a:focus-visible,.booth-pic-actions button:focus-visible{outline:3px solid rgba(194,65,12,.4);outline-offset:2px}
 .booth-pic-actions small{display:block;font-weight:500;font-size:12.5px;opacity:.85}
 .booth-pic-actions svg{flex:none}

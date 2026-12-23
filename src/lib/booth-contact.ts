@@ -23,8 +23,15 @@ export async function loadBoothContact(): Promise<BoothContact> {
   if (!row) return EMPTY_CONTACT;
   try { return boothContactSchema.parse(JSON.parse(row.value)); } catch { return EMPTY_CONTACT; }
 }
-/** What visitors may see: only channels that are filled in. */
+/** What a customer may see: only channels that are filled in. */
 export function publicBoothContact(c: BoothContact) {
   const wa = c.whatsapp ? waDigits(c.whatsapp) : null;
   return {available: Boolean(wa || c.wechatId), name: c.name || null, whatsapp: wa ? "+" + wa : null, whatsappUrl: wa ? "https://wa.me/" + wa : null, wechatId: c.wechatId || null};
+}
+/** LOGIN: not signed in. DETAILS: signed in, but company, WhatsApp number etc. are still missing. OK: contact is shown. */
+export type BoothContactAccess = "OK" | "LOGIN" | "DETAILS";
+/** Without access only `available` is sent, never the name, number or ID. */
+export function gatedBoothContact(c: BoothContact, access: BoothContactAccess) {
+  const p = publicBoothContact(c);
+  return access === "OK" ? {access, ...p} : {access, available: p.available, name: null, whatsapp: null, whatsappUrl: null, wechatId: null};
 }

@@ -1,9 +1,20 @@
 import {NextResponse} from "next/server";
-import {failure} from "@/lib/errors";
-import {loadBoothContact, publicBoothContact} from "@/lib/booth-contact";
+import {db} from "@/lib/db";
+import {customer} from "@/lib/auth";
+import {failure, HttpError} from "@/lib/errors";
+import {participantProblems} from "@/lib/participant";
+import {gatedBoothContact, loadBoothContact, type BoothContactAccess} from "@/lib/booth-contact";
 export const dynamic = "force-dynamic";
-/** Exhibition PIC for booth enquiries (WhatsApp / WeChat), as set in the CMS. */
+/** Exhibition PIC for booth enquiries (WhatsApp / WeChat), as set in the CMS. The contact itself is only sent to signed-in
+ * customers with complete details, so the organizer always has the enquirer's data (owner request, Dec 2026). */
 export async function GET() {
-  try { return NextResponse.json(publicBoothContact(await loadBoothContact()), {headers: {"Cache-Control": "no-store"}}); }
-  catch (e) { return failure(e); }
+  try {
+    let access: BoothContactAccess = "OK";
+    try {
+      const acc = await customer();
+      const full = await db.customerAccount.findUniqueOrThrow({where: {id: acc.id}, include: {profile: true}});
+      if (participantProblems(full).length) access = "DETAILS";
+    } catch (e) { if (!(e instanceof HttpError) || e.status !== 401) throw e; access = "LOGIN"; }
+    return NextResponse.json(gatedBoothContact(await loadBoothContact(), access), {headers: {"Cache-Control": "private,no-store"}});
+  } catch (e) { return failure(e); }
 }
