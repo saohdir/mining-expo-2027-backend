@@ -28,5 +28,5 @@ test("My pass shows the full name and prints one pass at a time", () => {
   assert.match(card, /className="pass-title">\{label\}/);
   assert.match(card, /print-one-pass/);
   assert.match(css, /\.print-one-pass \.printable-pass:not\(\.print-target\)/);
-  assert.match(read("src/app/api/customer/passes/route.ts"), /conference: \{select: \{title: true, startsAt: true\}\}/);
+  assert.match(read("src/lib/pass-view.ts"), /conference: \{select: \{title: true, startsAt: true\}\}/);
 });

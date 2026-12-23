@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useState} from "react";
 import {LedgerPanel} from "./LedgerPanel";
 import CmsStatus from "../components/CmsStatus";
-type Invoice={id:string;number:string;status:string;paymentStatus:string;customerName:string;organization:string|null;email:string|null;bookingType:string;bookingLabel:string;totalMinor:string;paidMinor:string;outstandingMinor:string;minimumDpMinor:string;verifiedReceiptCount:number;createdAt:string};
+type Invoice={id:string;conferenceSeatId:string|null;number:string;status:string;paymentStatus:string;customerName:string;organization:string|null;email:string|null;bookingType:string;bookingLabel:string;totalMinor:string;paidMinor:string;outstandingMinor:string;minimumDpMinor:string;verifiedReceiptCount:number;createdAt:string};
 type Payload={records:Invoice[];total:number;page:number};
 const rp=(n:string)=>"Rp "+Number(n).toLocaleString("id-ID");
 const labels:Record<string,string>={NOT_INVOICED:"Not invoiced",AWAITING_PAYMENT:"Pending",DP_RECEIVED:"DP received",PAID_IN_FULL:"Paid in full",CANCELLED:"Cancelled"};
@@ -72,6 +72,7 @@ export default function PaymentManagement(){
  <p className="payment-subtitle">{selected.organization||selected.bookingType} · {selected.email||"No email provided"}</p>
  <div className="payment-balance-grid"><div><span>Invoice total</span><strong>{rp(selected.totalMinor)}</strong></div><div><span>Confirmed received</span><strong>{rp(selected.paidMinor)}</strong></div><div><span>Outstanding</span><strong>{rp(selected.outstandingMinor)}</strong></div></div>
  <div className="payment-current-state"><span>Current statuses</span><div className="cms-row-actions"><CmsStatus domain="Invoice" value={selected.status}/><CmsStatus domain="Payment" value={selected.paymentStatus}/></div></div>
+ {selected.conferenceSeatId&&selected.paymentStatus==="PAID_IN_FULL"&&<p className="payment-pass-link"><a className="ghost button-link cms-small" href={"/admin/registrations?pass="+selected.conferenceSeatId}>Open QR pass</a></p>}
  {finance?<form onSubmit={submit} className="payment-form">
  <h3>Update payment status</h3>
  <label>New status<select value={action} required onChange={e=>{setAction(e.target.value);setConfirmed(false)}}>

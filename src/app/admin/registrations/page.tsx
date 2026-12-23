@@ -2,19 +2,21 @@
 import Link from "next/link";
 import {Suspense, useEffect, useState} from "react";
 import {useCmsSession, CmsIcon} from "../components/CmsShell";
+import {PassDrawer} from "./PassDrawer";
 import CmsStatus from "../components/CmsStatus";
 import {OVERRIDES, useConfirm} from "../components/Confirm";
 import {BulkBar, EmptyRow, FilterChips, Pager, SavedFilters, SkeletonRows, SortHeader, downloadCsv, parseSort, useColumns, useSelection, useUrlFilters} from "../components/DataList";
 
-type RecordRow = {id: string; accountId: string; type: string; status: string; customerName: string; email: string | null; createdAt: string; conference: string | null; organization?: string | null};
+type RecordRow = {id: string; accountId: string; type: string; status: string; customerName: string; email: string | null; createdAt: string; conference: string | null; organization?: string | null; pass: string | null};
 type Payload = {total: number; page: number; limit: number; rows: RecordRow[]};
 const types = ["VISITOR", "CONFERENCE", "EXHIBITOR"];
 const statuses = ["DRAFT", "SUBMITTED", "PENDING_REVIEW", "CONFIRMED", "REJECTED", "CANCELLED"];
 const nice = (v: string) => v.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, x => x.toUpperCase());
 const when = (value: string) => new Date(value).toLocaleString("en-GB", {timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short"}) + " WIB";
-const KEYS = ["q", "type", "status", "from", "to", "sort", "page"] as const;
+const KEYS = ["q", "type", "status", "from", "to", "sort", "page", "pass"] as const;
 const COLS = [{key: "ref", label: "Reference"}, {key: "customer", label: "Customer", required: true}, {key: "type", label: "Type"}, {key: "conference", label: "Conference"},
-  {key: "status", label: "Registration"}, {key: "created", label: "Created (WIB)"}, {key: "review", label: "Review", required: true}];
+  {key: "status", label: "Registration"}, {key: "pass", label: "QR pass"}, {key: "created", label: "Created (WIB)"}, {key: "review", label: "Review", required: true}];
+const PASS: Record<string, string> = {ISSUED: "Issued", MISSING: "Missing", WAITING_PAYMENT: "Waiting for payment", CLOSED: "Closed"};
 const FINAL = ["CONFIRMED", "REJECTED", "CANCELLED"];
 
 function Registrations() {
@@ -51,6 +53,7 @@ function Registrations() {
     return () => controller.abort();
   }, [f.q, type, status, f.from, f.to, page, sort.key, sort.dir, reloadTick]);
 
+  const openPass = (id: string) => set({pass: id}, {resetPage: false});
   const conferenceOnly = (rows: RecordRow[]) => rows.every(r => r.type === "CONFERENCE");
   const openReview = (rows: RecordRow[]) => { setReviewing(rows); setDecision(conferenceOnly(rows) || actor?.role === "SUPER_ADMIN" ? "CONFIRMED" : "REJECTED"); setReviewReason(""); setFeedback(""); setConfirmStep(false); };
   // Each record goes through the same per-record review endpoint (same policy checks and audit entry); results are reported per record.
@@ -107,6 +110,7 @@ function Registrations() {
         <a className="ghost button-link cms-small" href={exportLink("xlsx")}>Export XLSX</a>
         <a className="ghost button-link cms-small" href={exportLink("pdf")}>Export PDF</a></div>}
     </header>
+    {/^[0-9a-f-]{36}$/i.test(f.pass) && <PassDrawer id={f.pass} onClose={() => set({pass: ""}, {resetPage: false})} onChanged={() => setReloadTick(n => n + 1)}/>}
     {feedback && <p className="notice" role="status">{feedback}</p>}
     {reviewing && <section className="imdx-cms-panel" aria-label="Registration decision">
       <div className="imdx-cms-panel-title"><div><h2>{reviewing.length > 1 ? `Review ${reviewing.length} registrations` : "Review registration"}</h2>
@@ -135,7 +139,7 @@ function Registrations() {
         <label className="cms-dl-inline">Status<select value={status} onChange={e => set({status: e.target.value})}><option value="">All</option>{statuses.map(t => <option key={t} value={t}>{nice(t)}</option>)}</select></label>
         <label className="cms-dl-inline">From<input type="date" value={f.from} onChange={e => set({from: e.target.value})}/></label>
         <label className="cms-dl-inline">To<input type="date" min={f.from || undefined} value={f.to} onChange={e => set({to: e.target.value})}/></label>
-        <SavedFilters listKey="registrations" query={query} apply={qs => { const p = new URLSearchParams(qs); set(Object.fromEntries(KEYS.filter(k => k !== "page").map(k => [k, p.get(k) || ""]))); }}/>
+        <SavedFilters listKey="registrations" query={query} apply={qs => { const p = new URLSearchParams(qs); set(Object.fromEntries(KEYS.filter(k => k !== "page" && k !== "pass").map(k => [k, p.get(k) || ""]))); }}/>
         {menu}
         <span className="imdx-cms-timezone"><CmsIcon name="clock" size={15}/> WIB (UTC+7)</span>
       </div>
@@ -154,6 +158,7 @@ function Registrations() {
           {visible("type") && <SortHeader label="Type" sortKey="type" sort={sort} onSort={onSort}/>}
           {visible("conference") && <th scope="col">Conference</th>}
           {visible("status") && <SortHeader label="Registration" sortKey="status" sort={sort} onSort={onSort}/>}
+          {visible("pass") && <th scope="col">QR pass</th>}
           {visible("created") && <SortHeader label="Created (WIB)" sortKey="created" sort={sort} onSort={onSort}/>}
           {visible("review") && <th scope="col">Review</th>}
         </tr></thead>
@@ -165,6 +170,7 @@ function Registrations() {
           {visible("type") && <td>{nice(row.type)}</td>}
           {visible("conference") && <td>{row.conference || "—"}</td>}
           {visible("status") && <td><CmsStatus domain="Registration" value={row.status}/></td>}
+          {visible("pass") && <td>{row.pass ? <button type="button" className="ghost cms-small" onClick={() => openPass(row.id)} aria-label={"QR pass of " + (row.customerName || row.id.slice(0, 8)) + ": " + PASS[row.pass]} title={PASS[row.pass]}>{row.pass === "WAITING_PAYMENT" ? "Waiting" : PASS[row.pass]}</button> : <span className="micro">—</span>}</td>}
           {visible("created") && <td>{when(row.createdAt)}</td>}
           {visible("review") && <td>{canAct(row) ? <button type="button" className="ghost cms-small" onClick={() => openReview([row])}>Review</button> :
             <span className="micro">{FINAL.includes(row.status) ? "Final state" : "Read only"}</span>}
@@ -175,6 +181,7 @@ function Registrations() {
           <div className="imdx-cms-panel-title"><strong>{row.customerName || "Unnamed"}</strong><CmsStatus domain="Registration" value={row.status}/></div>
           <small>Ref {row.id.slice(0, 8)} · {nice(row.type)}</small>
           <small>{when(row.createdAt)}</small>
+          {row.pass && <button type="button" className="ghost cms-small" onClick={() => openPass(row.id)}>QR pass: {PASS[row.pass]}</button>}
           {canAct(row) ? <button type="button" className="ghost cms-small" onClick={() => openReview([row])}>Review registration</button> : <span>Read-only registration</span>}
         </div>)}
       </div>

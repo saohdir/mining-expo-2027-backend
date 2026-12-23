@@ -87,7 +87,7 @@ function Customers() {
       <div className="cms-record-grid">
         <div>
           <h3>Registrations</h3>{d.enrollments.length ? <ul className="cms-plain-list">{d.enrollments.map(e => <li key={e.id}><strong>{e.type.toLowerCase()}{e.conference ? " · " + e.conference : ""}</strong> <CmsStatus domain="Registration" value={e.status}/>
-            <span className="cms-sub">Passes: {e.passes.map(p => p.entitlement + " " + p.status.toLowerCase()).join(", ") || "none"} · <span className="cms-mono">{e.id.slice(0, 8)}</span></span></li>)}</ul> : <p className="micro">No registrations.</p>}
+            <span className="cms-sub">Passes: {e.passes.map(p => p.entitlement + " " + p.status.toLowerCase()).join(", ") || "none"} · <span className="cms-mono">{e.id.slice(0, 8)}</span>{e.type === "CONFERENCE" && <> · <a href={"/admin/registrations?pass=" + e.id}>QR pass</a></>}</span></li>)}</ul> : <p className="micro">No registrations.</p>}
           <h3>Booth requests</h3>{d.requests.length ? <ul className="cms-plain-list">{d.requests.map(r => <li key={r.id}><a href={"/admin/booths?request=" + r.id}>{r.id.slice(0, 8)}</a> <CmsStatus domain="Booth request" value={r.status}/>
             <span className="cms-sub">Requested {r.requestedAreaSqm} m² · assigned {r.assigned.join(", ") || "—"}</span></li>)}</ul> : <p className="micro">No booth requests.</p>}
           <h3>Invoices</h3>{d.invoices.length ? <ul className="cms-plain-list">{d.invoices.map(i => <li key={i.id}><a href={"/admin/payments?invoice=" + encodeURIComponent(i.number)}>{i.number}</a> <CmsStatus domain="Invoice" value={i.summary?.state || i.status}/>
