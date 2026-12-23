@@ -12,7 +12,7 @@ const tones:Record<string,Tone>={
   PAID_IN_FULL:"positive",REFUND_PENDING:"action",REFUNDED:"neutral",
   SUBMITTED_PROOF:"action",PENDING_VERIFICATION_RECEIPT:"action",VERIFIED:"positive",
   AVAILABLE:"positive",RESERVED:"waiting",OCCUPIED:"positive",BLOCKED:"neutral",
-  WAITING_PAYMENT:"waiting",MISSING:"negative",
+  WAITING_PAYMENT:"waiting",NOT_PAID:"waiting",MISSING:"negative",
   NOT_ISSUED:"neutral",REVOKED:"negative",EXPIRED:"negative",
   ASSIGNED:"positive",NOT_ASSIGNED:"neutral",
   VALID_ACCEPTED:"positive",ALREADY_CHECKED_IN:"waiting",WRONG_ZONE:"waiting",NOT_YET_VALID:"waiting",
@@ -20,7 +20,7 @@ const tones:Record<string,Tone>={
   PUBLISHED:"positive",ARCHIVED:"negative-muted",SCHEDULED:"waiting"
 };
 const labels:Record<string,string>={
-  WAITING_PAYMENT:"Waiting for payment",DP_RECEIVED:"DP received",PAID_IN_FULL:"Paid in full",ALLOCATION_PENDING:"Allocation pending",
+  WAITING_PAYMENT:"Waiting for payment",NOT_PAID:"Not paid yet",DP_RECEIVED:"DP received",PAID_IN_FULL:"Paid in full",ALLOCATION_PENDING:"Allocation pending",
   PENDING_VERIFICATION:"Pending verification",VALID_ACCEPTED:"Accepted",OFFLINE_ERROR:"Connection lost — no decision"
 };
 export default function CmsStatus({domain,value}:{domain:Domain;value:string|null|undefined}){

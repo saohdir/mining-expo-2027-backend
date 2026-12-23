@@ -359,3 +359,8 @@ button.fp-display-option[aria-checked="true"] strong::before{content:"● ";colo
 .payment-pass-link{margin:10px 0 0}
 @media print{.print-one-pass .cms-drawer-backdrop,.print-one-pass .pass-drawer .printable-pass:not(.print-target){display:none!important}
  .print-one-pass .pass-drawer{position:absolute!important;inset:0 auto auto 0!important;overflow:visible!important;box-shadow:none!important;animation:none!important}}
+.booth-staff-list{list-style:none;margin:0;padding:0;align-self:stretch}
+.booth-staff-list>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--cms-line,#e5e7eb);overflow-wrap:anywhere}
+.booth-staff-list .cms-row-actions{grid-column:1/-1}
+@media(max-width:560px){.booth-staff-list>li{grid-template-columns:minmax(0,1fr)}}
+.imdx-cms .booth-admin-actions>:is(h3,p){margin:0}

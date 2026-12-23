@@ -4,6 +4,7 @@ import {z} from "zod";
 import {db} from "@/lib/db";
 import {admin} from "@/lib/auth";
 import {failure, HttpError} from "@/lib/errors";
+import {revokeBoothStaff} from "@/lib/invitations";
 
 // CONFIRMED may only be set by /assign, together with the booths. OFFERED and ACCEPTED belong to the former online quotation.
 const schema = z.object({
@@ -46,12 +47,14 @@ export async function POST(req: NextRequest, {params}: {params: Promise<{id: str
         data: {status: input.status}
       });
       if (saved.count !== 1) throw new HttpError(409, "STATUS_CHANGED", "Booking state changed.");
+      // A Super Admin can move a confirmed booking away directly; its staff passes stop working, as when booths are taken back.
+      const revokedPasses = request.status === "CONFIRMED" ? await revokeBoothStaff(tx, id, "Booth booking no longer confirmed") : 0;
       await tx.auditLog.create({
         data: {
           adminId: actor.id, action: forced ? "BOOTH_STATUS_FORCED_OVERRIDE" : "BOOTH_STATUS_CHANGED",
           resourceType: "BoothRequest", resourceId: id,
           beforeState: {status: request.status},
-          afterState: {status: input.status, reason: input.reason}
+          afterState: {status: input.status, reason: input.reason, ...(revokedPasses ? {revokedPasses} : {})}
         }
       });
       // Customers only see confirmed bookings, so other status changes are internal.
